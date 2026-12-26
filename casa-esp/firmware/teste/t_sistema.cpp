@@ -245,8 +245,12 @@ TEST_CASE("T24 T25: toca na hora; foto com ACCEPTED e READY, inteira") {
     CHECK(f.largura == 352); CHECK(f.altura == 264);
     auto img = c.n().foto(c.e().campainha.toque->id);
     REQUIRE(img);
-    // borda vermelha nos quatro lados = nada cortado; cores na ordem certa
-    for (size_t i : {(size_t)352 * 132, (size_t)352 * 132 + 351, (size_t)176, (size_t)352 * 263 + 176}) { CHECK((img->pixels[i] >> 11) > 24); CHECK((img->pixels[i] & 31) < 10); }
+    // marcas claras nos quatro cantos = nada cortado
+    auto px = [&](int x, int y) { return img->pixels[(size_t)y * 352 + x]; };
+    for (auto [x, y] : {std::pair{20, 9}, {331, 9}, {20, 254}, {331, 254}}) { CHECK((px(x, y) >> 11) > 26); CHECK((px(x, y) & 31) > 26); }
+    // céu azulado e sol amarelo = cores na ordem certa
+    CHECK((px(308, 38) >> 11) > 28); CHECK((px(308, 38) & 31) < 18);
+    CHECK((px(100, 40) & 31) > (px(100, 40) >> 11));
     CHECK_FALSE(c.nuvem.foto_com_chave);
   }
 }

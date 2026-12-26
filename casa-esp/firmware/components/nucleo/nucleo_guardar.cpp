@@ -30,6 +30,7 @@ void Nucleo::Interno::carregar() {
   cfg.fuso_min = std::clamp(d["fuso"] | -180, -720, 840);
   cfg.reduzir_animacoes = d["calmo"] | false;
   cfg.transicoes_simples = d["simples"] | false;
+  cfg.destaque = (Destaque)std::clamp(d["cor"] | 0, 0, 1);
   cfg.silencio.ativo = d["sil"] | false;
   cfg.silencio.de = d["sil_de"] | "22:00";
   cfg.silencio.ate = d["sil_ate"] | "07:00";
@@ -62,6 +63,7 @@ void Nucleo::Interno::salvar_painel() {
   d["fuso"] = cfg.fuso_min;
   d["calmo"] = cfg.reduzir_animacoes;
   d["simples"] = cfg.transicoes_simples;
+  d["cor"] = (int)cfg.destaque;
   d["sil"] = cfg.silencio.ativo;
   d["sil_de"] = cfg.silencio.de;
   d["sil_ate"] = cfg.silencio.ate;

@@ -7,7 +7,7 @@ O desenho completo está em `docs/03-arquitetura.md`. Aqui ficam os comandos e o
 
 ## Ver no computador
 
-Abra `simulador/publicado/index.html` no navegador. É um arquivo só, funciona sem internet e usa uma casa de mentira. Clique na tela como se fosse o dedo; os botões embaixo criam as situações (tocar, sem internet, chave vencida, dois painéis…).
+Abra `simulador/publicado/index.html` no navegador. É um arquivo só, funciona sem internet e usa uma casa de mentira. Toque e deslize na tela como se fosse o dedo, no celular ou no computador. Ao lado (embaixo, no celular) ficam a cor de destaque e os botões que criam as situações: tocar, sem internet, chave vencida, dois painéis…
 
 ## Rodar tudo
 
@@ -28,6 +28,7 @@ emcmake cmake -S simulador -B build/wasm -G Ninja && ninja -C build/wasm
 NODE_PATH=$(npm root -g) node --test simulador/teste/*.test.js
 pio run -d firmware -e painel
 ```
+Mudou `sdkconfig.defaults`? Apague `firmware/sdkconfig.painel*` (são gerados), senão a mudança não vale.
 Criou um arquivo `.cpp` novo no firmware? Rode `touch firmware/CMakeLists.txt` antes, para o ESP‑IDF enxergá‑lo.
 
 ## Gravar na placa
@@ -44,16 +45,18 @@ Para passar de `painel` para `painel_cifrado`, apague a placa antes (`pio run -d
 
 | O quê | Onde |
 |---|---|
-| Cores, raios, letras, espaços, durações e curvas | `firmware/components/ui/tema.h` |
+| Cores (os dois conjuntos), raios, letras, espaços, durações e curvas | `firmware/components/ui/tema.h` |
 | Textos | `firmware/components/ui/textos_ptbr.cpp` |
 | Telas | `firmware/components/ui/telas/`, peças em `pecas.cpp`, troca de tela em `ui.cpp` |
+| Atualizar sem recriar objetos, animações, arco e trilhos | `firmware/components/ui/arvore.cpp` (decisões em `docs/06-frontend.md`) |
+| Letras e ícones | `ferramentas/gerar_fontes.sh` |
 | Contrato tela ↔ núcleo | `firmware/components/nucleo/estado_ui.h` e `capacidades.h`: a tela lê `EstadoUi` e manda `Intencao` |
 | Outra fonte de aparelhos | `IFonteAparelhos` em `nucleo/fonte.h`, entregue por `Nucleo::acrescentar_fonte()` |
 | Pinos | `firmware/src/placa.h` |
 
 ### Automação no simulador (`window.casa`)
 
-`montar('um'|'dois'|'sozinhos'|'novo')`, `ritmo(0)` para o relógio, `avancar(ms)`, `estado(i)`, `tela(i)` (alvos e textos visíveis), `tocar(id, i)`, `toque(x, y, i)`, `arrastar([x,y],[x,y], i)`, `intencao({tipo…}, i)`, `cenario({tipo…}, i)`, `extra(i)` (sons, brilho, pedidos, registro e `medidas` de quadros e área redesenhada), `zerarMedidas(i)`. `i` é o painel, 0 ou 1.
+`montar('um'|'dois'|'sozinhos'|'novo')`, `ritmo(0)` para o relógio, `avancar(ms)`, `estado(i)`, `tela(i)` (alvos e textos visíveis; `animando` diz se algo ainda se move), `assentar(i)` (anda até parar), `destaque('ambar'|'violeta')`, `tocar(id, i)`, `toque(x, y, i)`, `arrastar([x,y],[x,y], i)`, `intencao({tipo…}, i)`, `cenario({tipo…}, i)`, `extra(i)` (sons, brilho, pedidos, registro, `memoria` em uso e `medidas` de quadros e área redesenhada), `zerarMedidas(i)`. `i` é o painel, 0 ou 1.
 
 Na placa, as mesmas medidas saem no monitor serial a cada 10 s.
 
@@ -72,4 +75,4 @@ Na placa, as mesmas medidas saem no monitor serial a cada 10 s.
 ## Créditos
 
 Clima: [Open‑Meteo.com](https://open-meteo.com/), licença CC BY 4.0, uso não comercial. É opcional: sem cidade escolhida, nada é pedido. Só o nome digitado e as coordenadas aproximadas da cidade são enviados.
-Letras Montserrat e ícones Font Awesome 5 Free: SIL OFL 1.1. LVGL, ArduinoJson, doctest: MIT. Mbed TLS: Apache 2.0.
+Letras Inter 4.1: SIL OFL 1.1. Ícones Tabler 3.36.0: MIT. LVGL, ArduinoJson, doctest: MIT. Mbed TLS: Apache 2.0.

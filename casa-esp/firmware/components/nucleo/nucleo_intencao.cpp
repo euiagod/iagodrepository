@@ -157,6 +157,7 @@ Erro Nucleo::Interno::executar(const Intencao& i, bool pela_rede) {
       if (i.pede_foto) cfg.pede_foto = *i.pede_foto;
       if (i.reduzir_animacoes) cfg.reduzir_animacoes = *i.reduzir_animacoes;
       if (i.transicoes_simples) cfg.transicoes_simples = *i.transicoes_simples;
+      if (i.destaque) cfg.destaque = *i.destaque;
       if (i.fuso_min) cfg.fuso_min = std::clamp(*i.fuso_min, -720, 840);
       salvar_painel();
       return Erro::Nenhum;

@@ -92,3 +92,19 @@ TEST_CASE("brilho so quando o aparelho informa; ajustes de movimento guardados")
   CHECK(j.find("\"reduzir_animacoes\":true") != std::string::npos);
   CHECK(j.find("\"brilho_pct\"") != std::string::npos);
 }
+TEST_CASE("cor de destaque: escolhida, guardada e no contrato") {
+  PainelFalso p;
+  p.avancar(1000);
+  CHECK(p.e().painel_cfg.destaque == Destaque::Ambar);
+  CHECK(mandar(p, R"({"v":1,"tipo":"configurar_painel","destaque":"violeta"})") == Erro::Nenhum);
+  CHECK(mandar(p, R"({"v":1,"tipo":"configurar_painel","destaque":"nao_existe","brilho":60})") == Erro::Nenhum);  // nome estranho: ignora
+  p.reiniciar();
+  CHECK(p.e().painel_cfg.destaque == Destaque::Violeta);
+  CHECK(p.e().painel_cfg.brilho == 60);
+  CHECK(estado_para_json(p.e()).find("\"destaque\":\"violeta\"") != std::string::npos);
+  Intencao i, volta;
+  i.tipo = Intencao::Tipo::ConfigurarPainel;
+  i.destaque = Destaque::Ambar;
+  CHECK(ler_intencao(intencao_para_json(i), volta) == Erro::Nenhum);
+  CHECK(volta.destaque == Destaque::Ambar);
+}

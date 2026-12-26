@@ -13,6 +13,7 @@
 #define LV_FONT_MONTSERRAT_14 0
 #define LV_FONT_DEFAULT &fonte_18
 #define LV_FONT_CUSTOM_DECLARE LV_FONT_DECLARE(fonte_18)
+#define LV_GRADIENT_MAX_STOPS 8  // o trilho de cores
 #define LV_BUILD_EXAMPLES 0
 #define LV_BUILD_DEMOS 0
 #endif

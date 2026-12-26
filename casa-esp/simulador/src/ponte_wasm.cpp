@@ -1,5 +1,6 @@
 // O que o JavaScript vê (doc 03, 5.4 e extras no README). Um painel por instância.
 #include <emscripten.h>
+#include <malloc.h>
 #include <deque>
 #include "contrato_json.h"
 #include "lvgl.h"
@@ -127,6 +128,7 @@ EMSCRIPTEN_KEEPALIVE const char* casa_extra() {
   JsonArray l = d["registro"].to<JsonArray>();
   for (auto& s : g_log) l.add(s);
   d["medidas"] = serialized(medidor::json());
+  d["memoria"] = (uint32_t)mallinfo().uordblks;  // tudo que está alocado agora: núcleo, casa falsa e tela
   return devolver(em_texto(d));
 }
 EMSCRIPTEN_KEEPALIVE void casa_zerar_medidas() { medidor::zerar(); }

@@ -18,7 +18,11 @@ d.ellipse((336, 210, 350, 224), fill=(40, 40, 40))
 d.arc((295, 215, 347, 260), 20, 160, fill=(120, 40, 40), width=5)
 d.rounded_rectangle((225, 285, 415, 470), 40, fill=(230, 150, 40))
 d.rectangle((285, 350, 420, 440), fill=(190, 150, 100), outline=(140, 105, 65), width=4)  # pacote
-d.rectangle((0, 0, W - 1, H - 1), outline=(255, 0, 0), width=6)  # borda: prova que nada foi cortado
+for x, y in ((0, 0), (W, 0), (0, H), (W, H)):  # cantos claros: aparecendo os quatro, nada foi cortado
+    sx, sy = (1 if x == 0 else -1), (1 if y == 0 else -1)
+    for dx, dy in ((44, 5), (5, 44)):
+        x0, x1 = sorted((x + sx * 14, x + sx * (14 + dx))); y0, y1 = sorted((y + sy * 14, y + sy * (14 + dy)))
+        d.rectangle((x0, y0, x1, y1), fill=(245, 245, 240))
 def jpeg(**k):
     b = io.BytesIO(); im.save(b, "JPEG", quality=70, **k); return b.getvalue()
 def c(nome, b):

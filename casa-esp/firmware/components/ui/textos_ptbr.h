@@ -14,6 +14,7 @@ std::string portal(const casa::EstadoUi&);
 std::string ha(int segundos);
 std::string hora(int64_t epoch_ms, int fuso_min);          // "14:32" ou "--:--"
 std::string dia_hora(int64_t epoch_ms, int64_t agora_ms, int fuso_min);  // "Hoje, 14:32"
+std::string data(int64_t epoch_ms, int fuso_min);          // "Sáb, 26 dez" ou vazio
 std::string ceu(casa::TempoCeu, bool dia);
 std::string nome_controle(const casa::Controle&);
 std::string opcao(const std::string&);

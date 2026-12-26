@@ -2,6 +2,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "arvore.h"
 #include "tema.h"
 #include "textos_ptbr.h"
 #include "ui.h"
@@ -11,57 +12,75 @@ enum class T {  // telas normais (as outras cobrem tudo: campainha, repouso, por
   Inicio, Comodo, Aparelho, Toques, Foto, Ajustes, Casa, Organizar, NovoComodo, Campainha, EscolherCampainha, EstePainel,
   OutrosPaineis, Diagnostico, Clima, Decks, EscolherBloco, ComodoCfg
 };
-struct Lugar { T tela = T::Inicio; std::string a, b; };  // a, b: ids do que a tela mostra
-using Cb = std::function<void()>;
-
-struct Dialogo { std::string texto, sim, nao; Cb ao_sim, ao_nao; };
+struct Lugar { T tela = T::Inicio; std::string a, b; Origem origem; };  // a, b: ids do que a tela mostra; origem: o cartão tocado
+struct Dialogo { std::string texto, sim, nao; Cb ao_sim, ao_nao; const char* icone = nullptr; };
 
 // --- estado da tela (ui.cpp) ---
 const casa::EstadoUi& est();
 void ir(T, std::string a = "", std::string b = "");
 void voltar();
-void trocar_deck(int);
-int deck();
+int deck();                       // índice do deck na frente
+int pagina_atual();
+void por_pagina_atual(int);       // o dedo ou uma aba chegou nesta página
 void perguntar(Dialogo);
 bool mandar(const casa::Intencao&);  // mostra o erro, se houver
 casa::Intencao pedido(casa::Intencao::Tipo);
-void definir(const std::string& ap, const std::string& codigo, casa::Valor);
+bool definir(const std::string& ap, const std::string& codigo, casa::Valor);
 std::shared_ptr<const casa::Imagem> foto(const std::string& toque);
 void avisar(const std::string&);
 void refazer();
+bool tela_nova();                 // esta é a primeira montagem da tela (para animar a entrada)
 
 // --- peças (pecas.cpp) ---
-lv_color_t cor(uint32_t);
-lv_obj_t* caixa(lv_obj_t* pai, int x, int y, int l, int a, uint32_t fundo = tema::kCartao, int raio = tema::kRaio);
-// Uma linha, com "…" se não couber. a > 0: quebra linhas dentro da altura.
-lv_obj_t* texto(lv_obj_t* pai, const std::string&, int x, int y, int l, const lv_font_t*, uint32_t = tema::kTexto,
-                lv_text_align_t = LV_TEXT_ALIGN_LEFT, int a = 0);
-lv_obj_t* simbolo(lv_obj_t* pai, const char*, int x, int y, uint32_t, const lv_font_t* = tema::icone());
-// Todo alvo de toque passa por aqui: ganha id, resposta ao toque e entra em tela_json().
-void alvo(lv_obj_t*, const std::string& id, Cb, bool principal = false);
 lv_obj_t* botao(lv_obj_t* pai, int x, int y, int l, int a, const std::string& id, const std::string& rotulo, Cb, bool principal = false,
-                uint32_t fundo = tema::kCartaoAlto, uint32_t letra = tema::kTexto);
-lv_obj_t* topo(lv_obj_t* pai, const std::string& titulo, int livre_direita = 0);  // com "voltar"
+                int32_t fundo = tema::kCartaoAlto, uint32_t letra = tema::kTexto, const char* icone = nullptr);
+lv_obj_t* botao_icone(lv_obj_t* pai, int x, int y, int l, int a, const std::string& id, const char* icone, Cb, bool principal = false,
+                      int32_t fundo = tema::kCartao, uint32_t letra = tema::kTexto);
+void topo(lv_obj_t* pai, const std::string& titulo, int livre_direita = 0);  // com "voltar"
 lv_obj_t* lista(lv_obj_t* pai, int y);
-lv_obj_t* linha(lv_obj_t* lista, const std::string& id, const std::string& titulo, const std::string& valor, Cb, const char* icone = nullptr);
-void linha_liga(lv_obj_t* lista, const std::string& id, const std::string& titulo, bool ligado, Cb);
+lv_obj_t* linha(lv_obj_t* lista, const std::string& id, const std::string& titulo, const std::string& valor, Cb, const char* icone = nullptr, bool marcado = false);
+void linha_liga(lv_obj_t* lista, const std::string& id, const std::string& titulo, bool ligado, Cb, const std::string& detalhe = "");
 void linha_ajuste(lv_obj_t* lista, const std::string& id, const std::string& titulo, const std::string& valor, Cb menos, Cb mais);
+void linha_escolha(lv_obj_t* lista, const std::string& id, const std::string& nome, bool esta, Cb, const char* icone = nullptr, const std::string& detalhe = "");
 void paragrafo(lv_obj_t* lista, const std::string&, uint32_t = tema::kTextoFraco);
+void vazio(lv_obj_t* pai, int y, int a, const char* icone, const std::string& frase);  // tela sem nada para mostrar
 const char* icone_de(const std::string&);
+const char* icone_comodo(const std::string& nome);
 const char* icone_ceu(casa::TempoCeu, bool dia);
-void desenhar_foto(lv_obj_t* pai, int x, int y, const casa::ToqueUi&);  // caixa de 352×264
-void limpar_alvos();
-std::string alvos_e_textos(lv_obj_t* raiz);
+struct Nome { const lv_font_t* fonte; int altura; };
+Nome caber(const std::string&, int largura, int altura_max, const lv_font_t* maior = tema::nome());  // letra e altura em que o nome cabe
+// Foto inteira, sem cortar nem distorcer, centrada na caixa. Devolve a altura usada.
+int desenhar_foto(lv_obj_t* pai, int x, int y, int l, int a, const casa::ToqueUi&);
 void cartao_controle(lv_obj_t* pai, int x, int y, int l, int a, const casa::Aparelho&, const casa::Controle*, const std::string& id);
 void alternar(const casa::Aparelho&, const casa::Controle&);
+struct Distribuicao { int x, y, l, a; };
+Distribuicao lugar_cartao(int i, int n, int l, int a);  // 1 = tudo; 2 = lado a lado; 3 = um em pé e dois; 4 = grade
+std::vector<int> por_pagina(int n);                     // quantos cartões em cada página, até 4, sem sobrar um sozinho
+// Páginas lado a lado que seguem o dedo.
+lv_obj_t* paginador(lv_obj_t* pai, const char* chave, int y, int a, int n, int atual, std::function<void(int)> mudou);
+lv_obj_t* pagina(lv_obj_t* paginador, int i);
+int pagina_na_tela(lv_obj_t* paginador);
+void levar_pagina(lv_obj_t* paginador, int i, bool deslizando);  // não faz nada se o dedo ou a passagem estiver no comando
+void pontos(lv_obj_t* pai, int y, int n, int atual);
+
+// --- luz da lâmpada ---
+struct LuzUi {  // o que a tela de uma lâmpada precisa, já no modo em que ela está
+  casa::Luz l;
+  const casa::Controle* modo = nullptr;  // work_mode, se houver
+  std::string em;                        // "white", "colour", outro ou vazio
+  bool cor() const { return em == "colour" && l.cor; }
+};
+LuzUi ler_luz(const casa::Aparelho&);
+std::optional<int> intensidade_pct(const casa::Aparelho&);  // no modo cor, a da cor
+uint32_t cor_da_luz(const casa::Aparelho&);                 // a cor que a lâmpada está mostrando
 
 // --- telas/ ---
-void tela_inicio(lv_obj_t*);          // E2 e os decks
-void tela_deck(lv_obj_t*, const casa::Deck&, int y, int a);
-void barra(lv_obj_t*);
+void tela_inicio(lv_obj_t*);
+void pagina_deck(lv_obj_t*, const casa::Deck&, int a);
 int faixa_aviso(lv_obj_t*, int y);    // devolve a altura usada
 void tela_comodo(lv_obj_t*, const std::string& id);
-void tela_aparelho(lv_obj_t*, const std::string& id);
+void tela_aparelho(lv_obj_t*, const std::string& id, const std::string& modo);
+bool tela_luz(lv_obj_t*, const casa::Aparelho&);  // falso se não for lâmpada com intensidade ou cor
 void tela_campainha(lv_obj_t*, const casa::ToqueUi&);
 void tela_toques(lv_obj_t*);
 void tela_foto(lv_obj_t*, const std::string& id);
@@ -70,7 +89,8 @@ void tela_chave(lv_obj_t*);
 void tela_repouso(lv_obj_t*);
 void tela_ajustes(lv_obj_t*, const Lugar&);
 void chave_agora_nao();
-void acordar();
 void confirmar_apagar(const std::optional<std::string>& comodo);
 std::vector<const casa::Aparelho*> do_comodo(const std::string& id);  // "" = sem cômodo
+struct Pag { int deck, parte; };
+std::vector<Pag> paginas();           // o Início inteiro, da esquerda para a direita
 }  // namespace ui

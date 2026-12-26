@@ -3,57 +3,7 @@
 // node --test simulador/teste/aceitacao.test.js   (depois de compilar o simulador)
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
-const { Casa } = require('../src/casa.js');
-const motor = require(process.env.CASA_MOTOR || path.join(__dirname, '../../build/wasm/casa_motor.js'));
-
-const criar = async (op = [{ painel: 'p1' }], ms = 20000) => { const c = await Casa.criar(op, motor); c.avancar(ms); return new Mao(c); };
-class Mao {
-  constructor(c) { this.c = c; this.i = 0; }
-  get tela() { return this.c.p[this.i].tela(); }
-  get e() { return this.c.p[this.i].estado(); }
-  get x() { return this.c.p[this.i].extra(); }
-  get textos() { return this.tela.textos.map((t) => t.t); }
-  tem(s) { return this.textos.some((t) => t.includes(s)); }
-  avancar(ms, passo) { this.c.avancar(ms, passo); }
-  cenario(o) { assert.ok(this.c.p[this.i].cenario(o), 'cenário recusado: ' + JSON.stringify(o)); this.c.avancar(40); }
-  alvo(id) { return this.tela.alvos.find((a) => a.id === id); }
-  tocar(id) {  // rola até achar, como uma pessoa
-    let a = this.alvo(id);
-    for (let k = 0; k < 40 && (!a || a.parcial); k++) {
-      const antes = JSON.stringify(this.tela.alvos.map((q) => [q.id, q.y]));
-      this.c.arrastar(this.i, [474, 250], [474, 130]); this.avancar(700);
-      a = this.alvo(id);
-      if (JSON.stringify(this.tela.alvos.map((q) => [q.id, q.y])) === antes) break;
-    }
-    assert.ok(a, `alvo ${id} não está em ${this.tela.tela}: ${this.tela.alvos.map((q) => q.id)}`);
-    this.c.toque(this.i, a.x + (a.l >> 1), a.y + (a.a >> 1)); this.avancar(100);
-  }
-  ir(...ids) { for (const id of ids) this.tocar(id); }
-}
-const PERMITIDOS = /^[\n\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2026]*$/;
-function conferir(m, onde, cortaNome = false) {
-  const t = m.tela;
-  const vis = t.alvos;
-  assert.ok(vis.length > 0 || t.tela === 'repouso' || t.tela === 'configurar', onde + ': tela sem saída');
-  for (const a of vis) {
-    assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.l <= 480 && a.y + a.a <= 320, `${onde}: ${a.id} fora da tela`);
-    if (a.parcial) continue;
-    const min = a.principal ? 64 : 56;
-    assert.ok(a.l >= min && (a.a >= min || a.id.startsWith('faixa/')), `${onde}: ${a.id} tem ${a.l}x${a.a}, mínimo ${min}`);
-  }
-  for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
-    const a = vis[i], b = vis[j];
-    if (b.id === a.id + '/detalhes') continue;  // botão dentro do cartão, de propósito
-    const sobre = a.x < b.x + b.l && b.x < a.x + a.l && a.y < b.y + b.a && b.y < a.y + a.a;
-    assert.ok(!sobre, `${onde}: ${a.id} por cima de ${b.id}`);
-  }
-  for (const s of t.textos) {
-    assert.match(s.t, PERMITIDOS, `${onde}: letra sem desenho em "${s.t}"`);
-    assert.ok(s.fonte >= 18, `${onde}: letra pequena em "${s.t}"`);
-    if (!cortaNome) assert.ok(!s.reticencias, `${onde}: texto cortado "${s.t}"`);
-  }
-}
+const { criar, conferir } = require('./mao.js');
 
 test('T42 T44: telas alcançadas pelo dedo, tamanhos, sobreposição e textos inteiros', async () => {
   const m = await criar();
@@ -62,11 +12,11 @@ test('T42 T44: telas alcançadas pelo dedo, tamanhos, sobreposição e textos in
   for (const s of ['Sala', 'Cozinha', 'Escritório']) assert.ok(m.tem(s));
   m.tocar('comodo/c1'); visitar('cômodo');
   m.tocar('aparelho/tuya:falso-luz-1/switch_led/detalhes'); assert.equal(m.tela.tela, 'aparelho'); assert.ok(m.tem('Intensidade')); visitar('aparelho');
-  m.ir('voltar', 'voltar', 'deck'); assert.equal(m.tela.deck, 'painel'); visitar('deck');
-  m.tocar('bloco/1-1'); assert.equal(m.tela.tela, 'escolher_bloco'); visitar('escolher bloco');
+  m.ir('voltar', 'voltar', 'deck/painel'); m.assentar(); assert.equal(m.tela.deck, 'painel'); visitar('deck');
+  m.tocar('bloco/0-1'); assert.equal(m.tela.tela, 'escolher_bloco'); visitar('escolher bloco');
   m.tocar('bloco_aparelho/tuya:falso-luz-2/switch_led'); assert.ok(m.tem('Abajur')); visitar('deck com aparelho');
-  m.tocar('bloco/1-1'); m.avancar(4000); assert.equal(m.e.aparelhos.find((a) => a.id === 'tuya:falso-luz-2').controles[0].confirmado, true);
-  m.tocar('deck');
+  m.tocar('bloco/0-1'); m.avancar(4000); assert.equal(m.e.aparelhos.find((a) => a.id === 'tuya:falso-luz-2').controles[0].confirmado, true);
+  m.tocar('deck/casa');
   m.tocar('campainha'); assert.ok(m.tem('Nenhum toque desde que o painel foi ligado.')); visitar('sem toques'); m.tocar('voltar');
   m.tocar('apagar_tudo'); assert.ok(m.tela.dialogo); assert.ok(m.tem('Desligar 5 aparelhos?')); visitar('diálogo'); m.tocar('dialogo_nao');
   m.tocar('ajustes'); visitar('ajustes');
@@ -122,7 +72,7 @@ test('T44: avisos de conexão e estados do cartão', async () => {
   m.cenario({ tipo: 'aparelho', aparelho_id: 'falso-luz-2', online: false }); assert.match(cartao(), /Sem sinal/);
   m.cenario({ tipo: 'rede', internet: false }); m.avancar(50000); assert.ok(m.tem('Sem internet. Os botões não vão funcionar.')); conferir(m, 'sem internet');
   m.tocar('aparelho/tuya:falso-luz-1/switch_led'); assert.equal(m.tela.aviso, 'Sem conexão. Nada foi enviado.');
-  m.ir('voltar', 'deck'); conferir(m, 'deck com aviso'); m.tocar('bloco/2-2'); assert.ok(m.tela.aviso || m.tela.dialogo); if (m.tela.dialogo) m.tocar('dialogo_nao'); m.tocar('deck');
+  m.ir('voltar', 'deck/painel'); conferir(m, 'deck com aviso'); m.tocar('bloco/2-2'); assert.ok(m.tela.aviso || m.tela.dialogo); if (m.tela.dialogo) m.tocar('dialogo_nao'); m.tocar('deck/casa');
   m.cenario({ tipo: 'rede', wifi: false }); m.avancar(30000); assert.ok(m.tem('Sem Wi-Fi. Tentando de novo.')); conferir(m, 'sem wifi');
   m.cenario({ tipo: 'rede', wifi: true, internet: true }); m.avancar(90000); assert.equal(m.e.conexao.estado, 'pronto');
 });
@@ -130,7 +80,7 @@ test('T44: avisos de conexão e estados do cartão', async () => {
 test('T4: casa grande rola até o último e nada vaza', async () => {
   const m = await criar(); m.cenario({ tipo: 'casa', nome: 'grande' }); m.avancar(45000);
   const vistos = new Set();
-  const rolar = (f) => { for (let k = 0; k < 14; k++) { conferir(m, 'grande', true); m.tela.alvos.forEach((a) => vistos.add(a.id)); f && f(); m.c.arrastar(0, [474, 230], [474, 110]); m.avancar(500); } };
+  const rolar = () => { for (let k = 0; k < 6; k++) { conferir(m, 'grande', true); m.tela.alvos.forEach((a) => vistos.add(a.id)); m.passar(1); } };
   rolar(); const cs = [...vistos].filter((i) => i.startsWith('comodo/')); assert.equal(cs.length, 6);
   for (const c of cs) { m.tocar(c); rolar(); m.tocar('voltar'); }
   const aps = new Set([...vistos].filter((i) => i.startsWith('aparelho/')).map((i) => i.split('/')[1]));
@@ -140,17 +90,19 @@ test('T4: casa grande rola até o último e nada vaza', async () => {
 test('T5: casa estranha mostra o que dá e não trava', async () => {
   const m = await criar(); m.cenario({ tipo: 'casa', nome: 'estranha' }); m.avancar(60000);
   let achou = false;
-  for (const c of ['comodo/c1', 'comodo/c2']) { m.tocar(c); for (let k = 0; k < 5; k++) { conferir(m, 'estranha', true); achou ||= m.tem('Sem controle disponível'); m.c.arrastar(0, [474, 230], [474, 110]); m.avancar(300); } m.tocar('voltar'); }
+  for (const c of ['comodo/c1', 'comodo/c2']) { m.tocar(c); for (let k = 0; k < 5; k++) { conferir(m, 'estranha', true); achou ||= m.tem('Sem controle disponível'); m.passar(1); } m.tocar('voltar'); }
   assert.ok(achou);
 });
 
 test('T12: arrastar a intensidade manda um comando só, ao soltar', async () => {
   const m = await criar(); m.ir('comodo/c1', 'aparelho/tuya:falso-luz-1/switch_led/detalhes');
   const a = m.alvo('faixa/bright_value'), antes = m.x.pedidos.comando;
-  m.c.p[0].dedo(a.x + 200, a.y + (a.a >> 1), true); m.avancar(60);
-  for (let k = 0; k < 20; k++) { m.c.p[0].dedo(a.x + 200 + k * 7, a.y + (a.a >> 1), true); m.avancar(40); }
+  m.assentar();
+  const no = (g) => [Math.round(a.x + a.l / 2 + 110 * Math.cos(g * Math.PI / 180)), Math.round(a.y + a.a / 2 + 110 * Math.sin(g * Math.PI / 180))];  // o arco vai de 135° a 405°
+  m.c.p[0].dedo(...no(270), true); m.avancar(60);
+  for (let k = 0; k <= 20; k++) { m.c.p[0].dedo(...no(270 + k * 4), true); m.avancar(40); }
   assert.equal(m.x.pedidos.comando, antes, 'nada sai enquanto arrasta');
-  m.c.p[0].dedo(a.x + 333, a.y + (a.a >> 1), false); m.avancar(4000);
+  m.c.p[0].dedo(...no(350), false); m.avancar(4000);
   assert.equal(m.x.pedidos.comando, antes + 1);
   const c = m.e.aparelhos.find((k) => k.id === 'tuya:falso-luz-1').controles.find((k) => k.codigo === 'bright_value');
   assert.ok(c.confirmado > 500 && c.confirmado <= c.max, 'valor ' + c.confirmado);
@@ -164,7 +116,7 @@ test('T43: o primeiro toque só acorda', async () => {
   m.tocar('comodo/c1'); assert.equal(m.tela.tela, 'comodo');
 });
 test('campainha passa na frente de qualquer deck, diálogo ou repouso, e devolve a tela', async () => {
-  const m = await criar(); m.ir('deck', 'apagar_tudo'); assert.ok(m.tela.dialogo);
+  const m = await criar(); m.ir('deck/painel', 'bloco/2-2'); assert.ok(m.tela.dialogo);
   m.cenario({ tipo: 'tocar', via: 'direto' }); m.avancar(200); assert.equal(m.tela.tela, 'campainha'); assert.ok(m.tela.alvos.every((a) => ['fechar', 'silenciar'].includes(a.id)));
   m.tocar('fechar'); assert.equal(m.tela.tela, 'inicio'); assert.equal(m.tela.deck, 'painel'); assert.equal(m.tela.dialogo, false);
   m.avancar(65000); assert.equal(m.tela.tela, 'repouso'); m.cenario({ tipo: 'tocar', via: 'direto' }); m.avancar(200); assert.equal(m.tela.tela, 'campainha');
@@ -178,10 +130,10 @@ test('T32 pela tela: ensinar o toque', async () => {
 });
 test('sensor, fita RGB e luz simples: só o que o aparelho declarou', async () => {
   const m = await criar(); m.cenario({ tipo: 'casa', nome: 'sensores' }); m.avancar(45000);
-  assert.ok(!m.tem('21,5 °C'), 'sem escolha, sem temperatura');
+  assert.ok(!m.tem('21,5'), 'sem escolha, sem temperatura');
   m.ir('ajustes', 'ajuste/casa', 'comodo_cfg/c1', 'sensor/tuya:falso-termometro'); conferir(m, 'escolher sensor'); m.ir('voltar', 'voltar', 'voltar');
-  assert.ok(m.tem('21,5 °C')); conferir(m, 'início com temperatura');
-  m.ir('comodo/c1', 'aparelho/tuya:falso-termometro'); assert.ok(m.tem('Umidade: 58%')); assert.ok(m.tem('Bateria: 76%')); conferir(m, 'sensor'); m.tocar('voltar');
+  m.assentar(); assert.ok(m.tem('21,5°')); conferir(m, 'início com temperatura');
+  m.ir('comodo/c1', 'aparelho/tuya:falso-termometro'); m.assentar(); for (const t of ['Umidade', '58%', 'Bateria', '76%', '21,5', '°C']) assert.ok(m.tem(t), t); conferir(m, 'sensor'); m.tocar('voltar');
   m.tocar('aparelho/tuya:falso-fita/switch_led/detalhes'); m.tocar('cor/colour_data/120'); m.avancar(4000);
   assert.equal(m.e.aparelhos.find((a) => a.id === 'tuya:falso-fita').luz.h, 120); conferir(m, 'fita');
   m.ir('voltar', 'voltar', 'comodo/c2', 'aparelho/tuya:falso-simples/switch_led/detalhes');
@@ -191,7 +143,7 @@ test('clima: escolhido pela pessoa, com crédito; velho some', async () => {
   const m = await criar(); assert.equal(m.x.pedidos.clima, 0);
   m.c.p[0].intencao({ tipo: 'buscar_cidade', nome: 'Cidade Falsa' }); m.avancar(1000);
   assert.equal(m.tela.tela, 'clima'); conferir(m, 'cidades'); m.tocar('cidade/0'); m.avancar(1000); m.tocar('voltar');
-  assert.ok(m.tem('23° Nuvens')); conferir(m, 'início com clima'); m.tocar('deck'); conferir(m, 'deck com clima'); m.tocar('deck'); m.ir('ajustes', 'ajuste/clima');
+  m.assentar(); assert.ok(m.tem('23°') && m.tem('Nuvens')); conferir(m, 'início com clima'); m.tocar('deck/painel'); conferir(m, 'deck com clima'); m.tocar('deck/casa'); m.ir('ajustes', 'ajuste/clima');
   m.c.arrastar(0, [474, 280], [474, 60]); m.avancar(500); assert.ok(m.tem('Open-Meteo.com')); 
   const antes = m.x.agora_ms; m.cenario({ tipo: 'clima', comportamento: 'falha' }); m.avancar(3 * 3600e3); assert.ok(m.x.agora_ms - antes >= 3 * 3600e3); m.c.toque(0, 240, 160); assert.ok(!m.tem('23°'));
 });
@@ -215,6 +167,6 @@ test('consentimento da foto, toque de teste e casa vazia', async () => {
   m.tocar('foto'); assert.ok(m.tela.dialogo); conferir(m, 'consentimento'); m.tocar('dialogo_nao'); assert.equal(m.e.campainha.foto_permitida, false);
   const n = m.x.pedidos.alocar; m.cenario({ tipo: 'tocar', via: 'direto' }); m.avancar(3000); assert.ok(m.tem('Fotos estão desligadas neste sistema.')); assert.equal(m.x.pedidos.alocar, n); m.tocar('fechar');
   m.tocar('foto'); m.tocar('dialogo_sim'); assert.equal(m.e.campainha.foto_permitida, true);
-  m.tocar('testar'); assert.ok(m.tem('Teste')); conferir(m, 'teste'); m.tocar('fechar');
+  m.tocar('testar'); m.assentar(); assert.ok(m.tem('Teste')); conferir(m, 'teste'); m.tocar('fechar');
   m.cenario({ tipo: 'casa', nome: 'vazia' }); m.ir('voltar', 'voltar'); m.avancar(30000); assert.ok(m.tem('Nenhum aparelho nesta conta.'), String(m.textos)); conferir(m, 'vazia');
 });

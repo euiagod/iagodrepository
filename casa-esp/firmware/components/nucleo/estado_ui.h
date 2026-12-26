@@ -53,12 +53,14 @@ struct SilencioCfg {
   bool ativo = false;
   std::string de = "22:00", ate = "07:00";
 };
+enum class Destaque { Ambar, Violeta };  // conjunto de cores do que está ligado
 struct PainelCfg {
   int brilho = 80, volume = 70, repouso_s = 60;
   bool pede_foto = true;
   int fuso_min = -180;  // horário de Brasília
   bool reduzir_animacoes = false;   // mesmo conteúdo, sem movimento
   bool transicoes_simples = false;  // sem deslizar a tela inteira
+  Destaque destaque = Destaque::Ambar;
   SilencioCfg silencio;
 };
 enum class TipoAviso {
@@ -163,6 +165,7 @@ struct Intencao {
   bool ligado = false;                                // permitir, ativo, reserva
   int indice = -1;                                    // EscolherCidade; -1 = sem clima
   std::optional<bool> oculto, fora_do_apagar_tudo, pede_foto, reduzir_animacoes, transicoes_simples;
+  std::optional<Destaque> destaque;                   // ConfigurarPainel
   std::optional<Deck> deck;                           // SalvarDeck: a grade inteira
   std::optional<int> brilho, volume, repouso_s, fuso_min;
 };

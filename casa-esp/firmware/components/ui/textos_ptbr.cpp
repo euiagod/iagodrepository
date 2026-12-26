@@ -37,21 +37,38 @@ std::string hora(int64_t e, int fuso) {
   snprintf(b, sizeof b, "%02d:%02d", m / 60, m % 60);
   return b;
 }
+namespace {
+void dia_mes(int64_t dias, unsigned& dia, unsigned& mes) {  // dias desde 1970 → dia/mês (algoritmo de Howard Hinnant)
+  int64_t z = dias + 719468, era = z / 146097;
+  unsigned doe = (unsigned)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+  dia = doy - (153 * mp + 2) / 5 + 1;
+  mes = mp < 10 ? mp + 3 : mp - 9;
+}
+}  // namespace
 std::string dia_hora(int64_t e, int64_t agora, int fuso) {
   if (e <= 0) return "Hora desconhecida";
   int64_t d = (e / 60000 + fuso) / 1440, h = (agora / 60000 + fuso) / 1440;
   std::string s;
   if (d == h) s = "Hoje";
   else if (d == h - 1) s = "Ontem";
-  else {  // dias desde 1970 → dia/mês (algoritmo de Howard Hinnant)
-    int64_t z = d + 719468, era = z / 146097;
-    unsigned doe = (unsigned)(z - era * 146097), yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
+  else {
+    unsigned dia, mes;
     char b[32];
-    snprintf(b, sizeof b, "%02u/%02u", doy - (153 * mp + 2) / 5 + 1, mp < 10 ? mp + 3 : mp - 9);
+    dia_mes(d, dia, mes);
+    snprintf(b, sizeof b, "%02u/%02u", dia, mes);
     s = b;
   }
   return s + ", " + hora(e, fuso);
+}
+std::string data(int64_t e, int fuso) {
+  if (e <= 0) return "";
+  static const char* const sem[] = {"Qui", "Sex", "Sáb", "Dom", "Seg", "Ter", "Qua"};  // 1970 começou numa quinta
+  static const char* const ms[] = {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"};
+  int64_t d = (e / 60000 + fuso) / 1440;
+  unsigned dia, mes;
+  dia_mes(d, dia, mes);
+  return std::string(sem[d % 7]) + ", " + std::to_string(dia) + " " + ms[mes - 1];
 }
 std::string ha(int s) {
   if (s < 5) return "agora";

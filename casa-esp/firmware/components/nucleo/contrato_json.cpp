@@ -17,6 +17,7 @@ const char* const kFaseAprendizado[] = {"silencio", "aperte", "nada_chegou", "es
 const char* const kTipoAviso[] = {"sem_wifi", "sem_internet", "sem_principal", "limitado", "sem_tempo_real", "campainha_nao_configurada", "campainha_sem_sinal", "ficou_sem_conexao", "grupo_parcial"};
 const char* const kCeu[] = {"desconhecido", "limpo", "parcial", "nublado", "neblina", "garoa", "chuva", "neve", "tempestade"};
 const char* const kBuscaCidade[] = {"nenhuma", "buscando", "escolher", "nada_encontrado", "falhou"};
+const char* const kDestaque[] = {"ambar", "violeta"};
 const char* const kCiclo[] = {"parado", "pendente", "confirmado", "falhou"};
 const char* const kErro[] = {nullptr, "json_invalido", "versao", "tipo_desconhecido", "aparelho_desconhecido", "controle_desconhecido", "valor_fora_da_faixa", "aparelho_sem_sinal", "sem_conexao", "limitado", "so_no_principal", "campo_invalido"};
 const char* const kIntencaoTipo[] = {"definir", "apagar_tudo", "silenciar", "fechar_toque", "testar_campainha", "escolher_campainha", "aprender_campainha", "salvar_regra_toque", "permitir_foto", "criar_comodo", "renomear_comodo", "apagar_comodo", "organizar", "configurar_painel", "definir_silencio", "atualizar_aparelhos", "tentar_de_novo", "mostrar_codigo_pareamento", "definir_reserva", "remover_painel", "modo_diagnostico", "abrir_portal", "fechar_portal", "apagar_configuracao", "salvar_deck", "buscar_cidade", "escolher_cidade", "definir_sensor"};
@@ -345,6 +346,7 @@ std::string estado_para_json(const EstadoUi& e) {
   g["fuso_min"] = e.painel_cfg.fuso_min;
   g["reduzir_animacoes"] = e.painel_cfg.reduzir_animacoes;
   g["transicoes_simples"] = e.painel_cfg.transicoes_simples;
+  g["destaque"] = kDestaque[(int)e.painel_cfg.destaque];
   JsonObject s = g["silencio"].to<JsonObject>();
   s["ativo"] = e.painel_cfg.silencio.ativo;
   s["de"] = e.painel_cfg.silencio.de;
@@ -397,6 +399,7 @@ Erro ler_intencao(JsonObjectConst o, Intencao& i) {
   opc(o["fuso_min"], i.fuso_min);
   opc(o["reduzir_animacoes"], i.reduzir_animacoes);
   opc(o["transicoes_simples"], i.transicoes_simples);
+  if (Destaque x; achar(kDestaque, o["destaque"], x)) i.destaque = x;
   i.aparelho_id = o["aparelho_id"] | "";
   i.codigo = o["codigo"] | "";
   i.toque_id = o["toque_id"] | "";
@@ -476,6 +479,7 @@ std::string intencao_para_json(const Intencao& i) {
   por_opc(o, "fuso_min", i.fuso_min);
   por_opc(o, "reduzir_animacoes", i.reduzir_animacoes);
   por_opc(o, "transicoes_simples", i.transicoes_simples);
+  if (i.destaque) o["destaque"] = kDestaque[(int)*i.destaque];
   if (i.valor) por_valor(o["valor"].to<JsonVariant>(), i.valor);
   if (i.alvo) por_valor(o["alvo"].to<JsonVariant>(), i.alvo);
   switch (i.tipo) {
