@@ -1,0 +1,9 @@
+.deps/
+.pio/
+build/
+managed_components/
+sdkconfig.painel
+sdkconfig.painel_cifrado
+sdkconfig.*.old
+node_modules/
+simulador/capturas/

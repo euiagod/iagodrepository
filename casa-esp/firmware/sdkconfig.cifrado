@@ -1,0 +1,4 @@
+# Nível 1 (doc 03, 7.2): NVS cifrada; a chave nasce no chip e fica num bloco de eFuse.
+CONFIG_NVS_ENCRYPTION=y
+CONFIG_NVS_SEC_KEY_PROTECT_USING_HMAC=y
+CONFIG_NVS_SEC_HMAC_EFUSE_KEY_ID=0

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'">
+<title>Simulador do painel da casa</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.4 system-ui, sans-serif; }
+  body { margin: 0; padding: 16px; background: #08090a; color: #e8eaed; }
+  h1 { font-size: 20px; margin: 0 0 4px; } p { margin: 0 0 12px; color: #a9aeb5; }
+  #paineis { display: flex; flex-wrap: wrap; gap: 16px; }
+  figure { margin: 0; } figcaption { padding: 6px 2px; color: #a9aeb5; font-size: 14px; }
+  canvas { display: block; width: 480px; max-width: 100%; aspect-ratio: 3/2; border: 8px solid #1b1d20; border-radius: 14px; box-sizing: content-box; touch-action: none; image-rendering: auto; }
+  fieldset { border: 1px solid #34383d; border-radius: 10px; margin: 12px 0 0; padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  legend { color: #a9aeb5; font-size: 14px; }
+  button, select { font: inherit; font-size: 14px; min-height: 36px; padding: 4px 12px; background: #26292d; color: inherit; border: 1px solid #34383d; border-radius: 8px; cursor: pointer; }
+  button:hover { background: #34383d; } button:focus-visible, select:focus-visible { outline: 2px solid #ffb547; }
+  output { font: 13px/1.5 ui-monospace, monospace; color: #a9aeb5; white-space: pre-wrap; display: block; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h1>Simulador do painel da casa</h1>
+<p>Casa de mentira: nada aqui usa a internet nem aceita chave de verdade.</p>
+<div id="paineis"></div>
+<div id="controles"></div>
+<output id="situacao" aria-live="off"></output>
+<script>/*MOTOR*/</script>
+<script>/*CASA*/</script>
+<script>
+(async () => {
+  const $ = (s) => document.querySelector(s);
+  const cabos = {
+    um: [{ painel: 'p1', papel: 'sozinho' }],
+    dois: [{ painel: 'p1', papel: 'principal' }, { painel: 'p2', papel: 'secundario', semente: 7 }],
+    sozinhos: [{ painel: 'p1', papel: 'sozinho' }, { painel: 'p2', papel: 'sozinho', pede_foto: false, semente: 9 }],
+    novo: [{ painel: 'p1', configurado: false }],
+  };
+  let casa, telas = [], ritmo = 1, ultimo = 0, audio;
+  // window.casa: ganchos para automação (ver README)
+  const api = window.casa = {
+    pronto: false,
+    async montar(qual = 'um') {
+      api.pronto = false;
+      casa = await Casa.criar(typeof qual === 'string' ? cabos[qual] : qual);
+      $('#paineis').textContent = '';
+      telas = casa.p.map((p, i) => {
+        const f = document.createElement('figure'), c = document.createElement('canvas'), l = document.createElement('figcaption');
+        c.width = 480; c.height = 320; c.id = 'tela' + (i + 1); c.setAttribute('aria-label', 'Painel ' + (i + 1));
+        l.textContent = 'Painel ' + (i + 1); f.append(c, l); $('#paineis').append(f);
+        const dedo = (ap) => (e) => {
+          const r = c.getBoundingClientRect(), b = 8;
+          if (ap === null && !(e.buttons & 1)) return;
+          if (ap) c.setPointerCapture(e.pointerId);
+          p.dedo(Math.max(0, Math.min(479, Math.round((e.clientX - r.left - b) * 480 / (r.width - 2 * b)))), Math.max(0, Math.min(319, Math.round((e.clientY - r.top - b) * 320 / (r.height - 2 * b)))), ap !== false);
+          if (!ritmo) { casa.avancar(40); pintar(); }
+        };
+        c.addEventListener('pointerdown', dedo(true)); c.addEventListener('pointermove', dedo(null));
+        c.addEventListener('pointerup', dedo(false)); c.addEventListener('pointercancel', dedo(false));
+        return { c, x: c.getContext('2d'), img: new ImageData(480, 320), sons: 0 };
+      });
+      casa.avancar(100); pintar();
+      api.pronto = true;
+      return casa.p.length;
+    },
+    ritmo(r) { ritmo = r; },                       // 0 = parado: só anda com avancar()
+    avancar(ms, passo) { casa.avancar(ms, passo); pintar(); },
+    estado: (i = 0) => casa.p[i].estado(),
+    tela: (i = 0) => casa.p[i].tela(),
+    extra: (i = 0) => casa.p[i].extra(),
+    zerarMedidas: (i = 0) => casa.p[i].zerarMedidas(),
+    intencao: (o, i = 0) => casa.p[i].intencao(o),
+    cenario: (o, i = 0) => { const r = casa.p[i].cenario(o); casa.trocar(); return r; },
+    trafego: () => casa.trafego,
+    tocar(id, i = 0) {                              // dedo no centro do alvo
+      const a = casa.p[i].tela().alvos.find((k) => k.id === id);
+      if (!a) throw new Error('alvo não está na tela: ' + id);
+      casa.toque(i, a.x + (a.l >> 1), a.y + (a.a >> 1)); pintar();
+      return true;
+    },
+    toque(x, y, i = 0) { casa.toque(i, x, y); pintar(); },
+    arrastar(de, ate, i = 0) { casa.arrastar(i, de, ate); pintar(); },
+  };
+  function pintar() {
+    telas.forEach((t, i) => {
+      const q = casa.p[i].quadro(), d = t.img.data, x = casa.p[i].extra(), br = x.ligado ? Math.max(0.12, Math.sqrt(Math.max(0, x.brilho) / 100)) : 0;
+      for (let k = 0, j = 0; k < q.length; k++, j += 4) {
+        const v = q[k];
+        d[j] = (v >> 11) * 255 / 31; d[j + 1] = ((v >> 5) & 63) * 255 / 63; d[j + 2] = (v & 31) * 255 / 31; d[j + 3] = 255;
+      }
+      t.x.putImageData(t.img, 0, 0);
+      t.c.style.filter = `brightness(${br})`;
+      if (x.sons > t.sons && audio) ding();
+      t.sons = x.sons;
+    });
+    const x = casa.p[0].extra(), e = casa.p[0].estado();
+    $('#situacao').textContent = `conexão ${e.conexao.estado} · pedidos ${x.pedidos.total} · sons ${x.sons} · relógio ${(x.agora_ms / 1000).toFixed(0)} s · quadros ${x.medidas.quadros} · área máxima ${x.medidas.area_max_px} px`;
+  }
+  function ding() {
+    [[659, 0], [523, 0.45]].forEach(([f, em]) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + em;
+      o.frequency.value = f; g.gain.setValueAtTime(0.2, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.7);
+    });
+  }
+  addEventListener('pointerdown', () => { audio ??= new AudioContext(); });
+
+  const C = (o, i) => () => { api.cenario(o, i); pintar(); };
+  const grupos = {
+    'Campainha': {
+      'Tocar com foto': () => { api.cenario({ tipo: 'foto', comportamento: 'pronta_apos_ms', ms: 4000 }); api.cenario({ tipo: 'tocar', via: 'direto' }); },
+      'Tocar sem foto (dormindo)': () => { api.cenario({ tipo: 'foto', comportamento: 'nunca' }); api.cenario({ tipo: 'tocar', via: 'direto' }); },
+      'Foto recusada': () => { api.cenario({ tipo: 'foto', comportamento: 'recusada' }); api.cenario({ tipo: 'tocar', via: 'direto' }); },
+      'Tocar pelo espelho': C({ tipo: 'tocar', via: 'espelho' }),
+      'Campainha sem sinal': C({ tipo: 'aparelho', aparelho_id: 'falso-campainha', online: false }),
+      'Campainha de volta': C({ tipo: 'aparelho', aparelho_id: 'falso-campainha', online: true }),
+    },
+    'Conexão': {
+      'Sem internet': C({ tipo: 'rede', internet: false }), 'Sem Wi-Fi': C({ tipo: 'rede', wifi: false }),
+      'Rede de volta': C({ tipo: 'rede', wifi: true, internet: true }), 'Chave vencida': C({ tipo: 'chave', situacao: 'invalida' }),
+      'Região desconhecida': C({ tipo: 'chave', situacao: 'regiao_desconhecida' }), 'Chave boa': C({ tipo: 'chave', situacao: 'valida' }),
+      'Avisos caem': C({ tipo: 'ws', acao: 'fechar', codigo: 1006 }), 'Avisos recusados': C({ tipo: 'ws', acao: 'recusar_1008' }),
+      'Avisos voltam': C({ tipo: 'ws', acao: 'abrir' }), 'Pausa de 30 s': C({ tipo: 'limite', retry_after_s: 30 }),
+    },
+    'Aparelhos': {
+      'Normal': C({ tipo: 'comando', comportamento: 'normal' }), 'Aceita e não executa': C({ tipo: 'comando', comportamento: 'aceita_mas_nao_executa' }),
+      'Dá erro': C({ tipo: 'comando', comportamento: 'erro' }), 'Luz 1 sem sinal': C({ tipo: 'aparelho', aparelho_id: 'falso-luz-1', online: false }),
+      'Luz 1 de volta': C({ tipo: 'aparelho', aparelho_id: 'falso-luz-1', online: true }),
+      'Casa padrão': C({ tipo: 'casa', nome: 'padrao' }), 'Casa grande': C({ tipo: 'casa', nome: 'grande' }), 'Casa vazia': C({ tipo: 'casa', nome: 'vazia' }), 'Casa estranha': C({ tipo: 'casa', nome: 'estranha' }), 'Casa com sensor e fita': C({ tipo: 'casa', nome: 'sensores' }),
+    },
+    'Clima (falso)': {
+      'Buscar cidade': () => { api.intencao({ tipo: 'buscar_cidade', nome: 'Cidade Falsa' }); }, 'Escolher a primeira': () => { api.intencao({ tipo: 'escolher_cidade', indice: 0 }); },
+      'Desligar': () => { api.intencao({ tipo: 'escolher_cidade', indice: -1 }); },
+    },
+    'Painéis': {
+      'Um': () => api.montar('um'), 'Dois em sincronia': () => api.montar('dois'), 'Dois, cada um por si': () => api.montar('sozinhos'), 'Primeira vez': () => api.montar('novo'),
+      'Desligar o 1': C({ tipo: 'painel', ligado: false }), 'Ligar o 1': C({ tipo: 'painel', ligado: true }),
+    },
+    'Celular na configuração': {
+      'Tudo certo': C({ tipo: 'portal_enviar', resultado: 'ok' }), 'Com cidade': C({ tipo: 'portal_enviar', resultado: 'ok', cidade: 'Cidade Falsa' }),
+      'Senha errada': C({ tipo: 'portal_enviar', resultado: 'senha_wifi_errada' }), 'Chave recusada': C({ tipo: 'portal_enviar', resultado: 'chave_recusada' }), 'Região?': C({ tipo: 'portal_enviar', resultado: 'regiao_desconhecida' }),
+    },
+    'Relógio': {
+      'Parar': () => api.ritmo(0), 'Normal ': () => api.ritmo(1), '10x': () => api.ritmo(10), '+10 s': () => api.avancar(10000), '+1 min': () => api.avancar(60000), '+1 h': () => api.avancar(3600000, 100),
+      'Sem hora': C({ tipo: 'hora', conhecida: false }), 'Com hora': C({ tipo: 'hora', conhecida: true }),
+    },
+  };
+  for (const [g, bs] of Object.entries(grupos)) {
+    const f = document.createElement('fieldset'), l = document.createElement('legend');
+    l.textContent = g; f.append(l);
+    for (const [n, fn] of Object.entries(bs)) { const b = document.createElement('button'); b.textContent = n.trim(); b.onclick = fn; f.append(b); }
+    $('#controles').append(f);
+  }
+  await api.montar(new URLSearchParams(location.search).get('paineis') || 'um');
+  const laco = (t) => {
+    if (ritmo && api.pronto && ultimo) { casa.avancar(Math.min(100, t - ultimo) * ritmo); pintar(); }
+    ultimo = t;
+    requestAnimationFrame(laco);
+  };
+  requestAnimationFrame(laco);
+})();
+</script>
+</body>
+</html>

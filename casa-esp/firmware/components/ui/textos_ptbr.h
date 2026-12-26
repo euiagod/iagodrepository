@@ -1,0 +1,25 @@
+// Todos os textos que a pessoa lê (doc 03, 4.3) e as frases montadas.
+#pragma once
+#include <string>
+#include "estado_ui.h"
+
+namespace ui::txt {
+std::string erro(casa::Erro);
+std::string sem_foto(casa::MotivoSemFoto);
+std::string aviso(const casa::EstadoUi&, const casa::Aviso&);
+std::string aviso_fixo(const casa::EstadoUi&);  // chave recusada, região; vazio = nada
+std::string conexao(const casa::EstadoUi&);     // curto, para o bloco e o topo
+std::string comodo(const casa::ComodoUi&, int aparelhos);
+std::string portal(const casa::EstadoUi&);
+std::string ha(int segundos);
+std::string hora(int64_t epoch_ms, int fuso_min);          // "14:32" ou "--:--"
+std::string dia_hora(int64_t epoch_ms, int64_t agora_ms, int fuso_min);  // "Hoje, 14:32"
+std::string ceu(casa::TempoCeu, bool dia);
+std::string nome_controle(const casa::Controle&);
+std::string opcao(const std::string&);
+std::string leitura(const casa::Leitura&);        // "21,5 °C" ou "21,5 °C · antiga"
+std::string leitura_quando(const casa::Leitura&, const casa::EstadoUi&);
+std::string estado(const casa::Aparelho&, const casa::Controle*);  // linha de baixo do cartão
+std::string aparelhos(int n);
+std::string trocar(std::string modelo, const char* chave, const std::string& valor);
+}  // namespace ui::txt
