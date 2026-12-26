@@ -1,4 +1,5 @@
 #include "textos_ptbr.h"
+#include "acoes.h"
 #include <cstdio>
 
 namespace ui::txt {
@@ -91,7 +92,7 @@ std::string aviso(const EstadoUi& e, const Aviso& a) {
       return "Fiquei sem conexão das " + hora(a.de_ms, f) + " às " + hora(a.ate_ms, f) + ". Toques nesse período podem não ter aparecido.";
     }
     case TipoAviso::NaoSalvou: return "Não consegui guardar uma mudança. Ela some se o painel desligar.";
-    case TipoAviso::GrupoParcial: return "Desliguei " + std::to_string(a.ok) + " de " + std::to_string(a.total) + ". Confira os que faltam.";
+    case TipoAviso::GrupoParcial: return "Desliguei " + std::to_string(a.ok) + " de " + std::to_string(a.total) + (a.nome.empty() ? ". Confira os que faltam." : ". Faltou: " + a.nome + (a.total - a.ok > 1 ? " e mais " + std::to_string(a.total - a.ok - 1) : "") + ".");
   }
   return "";
 }
@@ -118,12 +119,24 @@ std::string conexao(const EstadoUi& e) {
   }
   return "";
 }
-std::string comodo(const ComodoUi& c, int n) {
+std::string visita_perdida(const EstadoUi& e) {
+  const ToqueUi* t = nullptr;
+  int n = visitas_perdidas(&t);
+  if (!n) return "";
+  std::string s = n == 1 ? "Alguém tocou " : std::to_string(n) + " visitas, última ";
+  if (t->quando_ms <= 0) return s + ha(t->ha_s);
+  int f = e.painel_cfg.fuso_min;
+  std::string d = dia_hora(t->quando_ms, e.hora_ms, f), h = "às " + hora(t->quando_ms, f);
+  d = d.substr(0, d.find(','));
+  return s + (d == "Hoje" ? h : d == "Ontem" ? "ontem " + h : "em " + d);
+}
+std::string comodo(const ComodoUi& c, int n, bool duvida, bool curto) {
   std::string s;
   if (c.ligados) s = std::to_string(c.ligados) + (c.ligados == 1 ? " ligado" : " ligados");
   else if (!n) s = "Vazio";
   else if (c.desconhecidos) s = "—";
   else if (c.sem_sinal < n) s = "Tudo desligado";
+  if (duvida && !s.empty() && s != "—" && n) s += curto ? "?" : " · pode ter mudado";
   if (c.sem_sinal) s += (s.empty() ? "" : "\n") + std::to_string(c.sem_sinal) + " sem sinal";
   return s;
 }
@@ -131,7 +144,7 @@ std::string aparelhos(int n) { return std::to_string(n) + (n == 1 ? " aparelho" 
 std::string portal(const EstadoUi& e) {
   switch (e.portal ? e.portal->passo : PassoPortal::Esperando) {
     case PassoPortal::Testando: return "Testando…";
-    case PassoPortal::SenhaWifiErrada: return "Senha do Wi-Fi incorreta.";
+    case PassoPortal::SenhaWifiErrada: return "A senha do Wi-Fi da sua casa não funcionou. Entre de novo na rede abaixo e confira.";
     case PassoPortal::ChaveRecusada: return "A Tuya não aceitou esta chave. Confira e cole de novo.";
     case PassoPortal::RegiaoDesconhecida: return "Não reconheço a região desta chave.";
     case PassoPortal::SemInternet: return "Conectei no Wi-Fi, mas não consegui terminar. Confira a internet e tente de novo.";
@@ -161,6 +174,8 @@ std::string nome_controle(const Controle& c) {
   if (k.find("colour_data") != std::string::npos) return "Cor";
   if (k.find("bright") != std::string::npos) return "Intensidade";
   if (k == "work_mode" || k == "mode") return "Modo";
+  static const char* const ks[][2] = {{"do_not_disturb", "Não perturbe"}, {"countdown", "Temporizador"}, {"child_lock", "Trava para crianças"}, {"relay_status", "Quando a energia volta"}};
+  for (auto& x : ks) if (k.compare(0, std::char_traits<char>::length(x[0]), x[0]) == 0) return x[1];
   return c.nome.empty() ? k : c.nome;  // sem tradução conhecida: o nome que a Tuya deu
 }
 std::string opcao(const std::string& o) {
@@ -174,14 +189,14 @@ std::string leitura(const Leitura& l) { return l.velha ? l.texto + " · antiga" 
 std::string leitura_quando(const Leitura& l, const EstadoUi& e) {
   return l.atualizado_ms > 0 ? "Informado: " + dia_hora(l.atualizado_ms, e.hora_ms, e.painel_cfg.fuso_min) : "Não sei quando foi informado";
 }
-std::string estado(const Aparelho& a, const Controle* c) {
+std::string estado(const Aparelho& a, const Controle* c, bool curto) {
   if (!a.online) return "Sem sinal";
   if (!c) {
     std::string s;
     auto ls = leituras(a);
     for (auto& l : ls) if (l.tipo != TipoLeitura::Bateria) s += (s.empty() ? "" : " · ") + l.texto;
     if (!s.empty()) return ls[0].velha ? s + " · antiga" : s;
-    return a.carregando || eh_sensor(a) ? "—" : "Sem controle disponível";
+    return a.carregando || eh_sensor(a) ? "—" : "Sem controle";
   }
   auto* querido = c->desejado ? std::get_if<bool>(&*c->desejado) : nullptr;
   auto* certo = c->confirmado ? std::get_if<bool>(&*c->confirmado) : nullptr;
@@ -189,7 +204,7 @@ std::string estado(const Aparelho& a, const Controle* c) {
   if (c->fase == FaseComando::Falhou) return "Não deu certo";
   if (c->fase == FaseComando::SemConfirmacao) return "Não consegui confirmar";
   if (!certo) return "—";
-  if (a.desatualizado) return "Pode ter mudado";
-  return *certo ? "Ligada" : "Desligada";
+  std::string s = *certo ? "Ligada" : "Desligada";
+  return !a.desatualizado ? s : s + (curto ? "?" : " · pode ter mudado");
 }
 }  // namespace ui::txt

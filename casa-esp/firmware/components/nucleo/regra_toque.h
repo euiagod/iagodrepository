@@ -1,5 +1,6 @@
 // O que conta como toque da campainha, e como o painel aprende isso (doc 03, 3.4).
 #pragma once
+#include <array>
 #include <functional>
 #include <map>
 #include <set>
@@ -12,7 +13,7 @@ namespace casa {
 class FonteToqueRegra : public IFonteToque {
  public:
   explicit FonteToqueRegra(IRelogio& r) : r_(r) {}
-  void regra(std::optional<RegraToque> g) { regra_ = std::move(g); anterior_.reset(); ultimo_ = 0; }
+  void regra(std::optional<RegraToque> g) { regra_ = std::move(g); anterior_.reset(); contados_ = {}; }
   const std::optional<RegraToque>& regra() const { return regra_; }
   // Depois de uma queda não dá para confiar no valor anterior.
   void esquecer_anterior() { anterior_.reset(); }
@@ -23,7 +24,8 @@ class FonteToqueRegra : public IFonteToque {
   IRelogio& r_;
   std::optional<RegraToque> regra_;
   std::optional<Valor> anterior_;
-  int64_t ultimo_ = 0;  // "time" do último que contou
+  std::array<int64_t, 4> contados_{};  // "time" dos últimos que contaram: a nuvem pode entregar de novo, fora de ordem
+  size_t vez_ = 0;
   AoTocar f_;
 };
 

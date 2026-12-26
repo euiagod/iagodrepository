@@ -1,4 +1,5 @@
 #include "arvore.h"
+#include "dedo.h"
 #include <ArduinoJson.h>
 #include <algorithm>
 #include <cmath>
@@ -18,6 +19,7 @@ struct Trato {  // uma régua em uso
   Regua r;
   int16_t mostra = 0, inicio = 0;
   bool dedo = false;
+  dedo::Arrasto arrasto;
   uint32_t espera_ate = 0;  // logo após soltar, o estado ainda não sabe do novo valor
 };
 struct No {
@@ -286,7 +288,7 @@ void dedo_carta(lv_event_t* e) {
   auto& c = *n.carta;
   auto cod = lv_event_get_code(e);
   bool quer = c.apertada;
-  if (cod == LV_EVENT_PRESSED) quer = true;
+  if (cod == LV_EVENT_PRESSED) quer = !n.eh_alvo || !dedo::engolir(n.id.c_str());
   else if (cod == LV_EVENT_RELEASED || cod == LV_EVENT_PRESS_LOST) quer = false;
   else if (cod == LV_EVENT_PRESSING) { if (lv_indev_get_scroll_obj(lv_indev_active())) quer = false; }  // virou arrasto
   if (quer == c.apertada) return;
@@ -297,6 +299,8 @@ void ao_clicar(lv_event_t* e) {
   auto* o = (lv_obj_t*)lv_event_get_current_target(e);
   No* n = no(o);
   if (!n || !n->eh_alvo) return;
+  if (lv_event_get_code(e) == LV_EVENT_PRESSED) { dedo::engolir(n->id.c_str()); return; }
+  if (dedo::engolido()) return;
   lv_obj_t* cartao = no(lv_obj_get_parent(o)) && no(lv_obj_get_parent(o))->carta ? lv_obj_get_parent(o) : o;  // botão dentro do cartão: vale o cartão
   lv_obj_get_coords(cartao, &g_tocada.area);
   auto* c = no(cartao)->carta;
@@ -432,30 +436,43 @@ bool no_anel(lv_obj_t* o) {
   int dx = p.x - cx, dy = p.y - cy, q = dx * dx + dy * dy, dentro = r - kEspArco - 24, fora = r + 26;
   return q >= dentro * dentro && q <= fora * fora;
 }
+void pegar(lv_obj_t* o) {  // a partir daqui o dedo manda no valor
+  Trato& t = *no(o)->trato;
+  t.dedo = true;
+  t.inicio = t.r.valor ? t.mostra : -1;
+  lv_anim_delete(o, ex_mostra);
+  if (!t.r.valor) { t.r.valor = t.r.minimo; lv_obj_invalidate(o); }
+  if (t.r.desenho != Regua::Arco) lv_obj_set_scroll_chain_ver(o, false);
+  ex_mostra(o, valor_do_dedo(o, true));
+}
+bool largar(lv_obj_t* o) {  // falso: nem chegou a pegar
+  Trato& t = *no(o)->trato;
+  t.arrasto.eixo = dedo::Eixo::Nenhum;
+  if (!t.dedo) return false;
+  t.dedo = false;
+  if (t.r.desenho != Regua::Arco) lv_obj_set_scroll_chain_ver(o, true);
+  return true;
+}
 void dedo_regua(lv_event_t* e) {
   auto* o = (lv_obj_t*)lv_event_get_target(e);
   Trato& t = *no(o)->trato;
   switch (lv_event_get_code(e)) {
     case LV_EVENT_PRESSED:
-      if (!no_anel(o)) return;  // o miolo do arco não é o arco
-      t.dedo = true;
-      t.inicio = t.r.valor ? t.mostra : -1;
-      lv_anim_delete(o, ex_mostra);
-      if (!t.r.valor) { t.r.valor = t.r.minimo; lv_obj_invalidate(o); }
-      ex_mostra(o, valor_do_dedo(o, true));
+      largar(o);
+      if (dedo::engolir(no(o)->id.c_str()) || !no_anel(o)) return;  // o miolo do arco não é o arco
+      if (t.r.desenho == Regua::Arco) pegar(o); else t.arrasto.comecar();
       return;
     case LV_EVENT_PRESSING:
       if (t.dedo) ex_mostra(o, valor_do_dedo(o, false));
+      else if (t.arrasto.decidir()) pegar(o);
       return;
-    case LV_EVENT_PRESS_LOST:  // a lista rolou ou a campainha tocou: não é um pedido
-      if (!t.dedo) return;
-      t.dedo = false;
-      if (t.inicio >= 0) animar(o, ex_mostra, t.mostra, t.inicio, mov::kFalha);
+    case LV_EVENT_PRESS_LOST:  // a campainha tocou ou a tela mudou: não é um pedido
+      if (largar(o) && t.inicio >= 0) animar(o, ex_mostra, t.mostra, t.inicio, mov::kFalha);
       return;
     case LV_EVENT_RELEASED: {
-      if (!t.dedo) return;
-      t.dedo = false;
-      if (t.mostra == t.inicio) return;
+      if (t.arrasto.eixo == dedo::Eixo::Espera && !lv_indev_get_scroll_obj(lv_indev_active())) pegar(o);  // um toque, sem arrastar
+      if (!largar(o)) return;
+      if (t.mostra == t.inicio && !t.r.apagado) return;
       auto soltar = t.r.ao_soltar;
       int v = t.mostra, volta = t.inicio;
       t.espera_ate = lv_tick_get() + 300;
@@ -584,7 +601,8 @@ lv_obj_t* regua(lv_obj_t* pai, const std::string& chave, int x, int y, int l, in
     n.trato->mostra = r.valor.value_or(r.minimo);
     lv_obj_add_event_cb(o, desenhar_regua, LV_EVENT_DRAW_MAIN, nullptr);
     lv_obj_add_event_cb(o, dedo_regua, LV_EVENT_ALL, nullptr);
-    lv_obj_set_scroll_chain(o, false);  // começou na régua, é da régua
+    lv_obj_set_scroll_chain(o, false);
+    if (r.desenho != Regua::Arco) lv_obj_set_scroll_chain_ver(o, true);  // na vertical, quem rola é a lista
     lv_obj_set_gesture_bubble(o, false);
     if (r.valor && r.ao_mover) r.ao_mover(n.trato->mostra);
     return o;
@@ -628,6 +646,7 @@ void alvo(lv_obj_t* o, const std::string& id, Cb cb, bool principal) {
   lv_obj_set_clickable(o, true);
   lv_obj_set_press_lock(o, n.trato != nullptr);  // arrastar para fora desiste; a régua segura o dedo
   if (n.carta) lv_obj_add_event_cb(o, dedo_carta, LV_EVENT_ALL, nullptr);
+  lv_obj_add_event_cb(o, ao_clicar, LV_EVENT_PRESSED, nullptr);
   lv_obj_add_event_cb(o, ao_clicar, LV_EVENT_CLICKED, nullptr);
 }
 lv_obj_t* objeto(lv_obj_t* pai, const std::string& chave, int x, int y, bool& novo, const std::function<lv_obj_t*(lv_obj_t*)>& criar) {

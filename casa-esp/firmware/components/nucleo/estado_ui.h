@@ -19,6 +19,7 @@ struct ToqueUi {
   int repeticoes = 1;
   bool teste = false;
   bool som = true;
+  bool visto = false;     // falso no histórico = ninguém atendeu nem olhou ainda
   FotoUi foto;
 };
 struct ComodoUi {
@@ -72,7 +73,7 @@ struct Aviso {
   int64_t de_ms = 0, ate_ms = 0;  // FicouSemConexao
   int ok = 0, total = 0;          // GrupoParcial
   int segundos = 0;               // Limitado
-  std::string nome;               // SemPrincipal
+  std::string nome;               // SemPrincipal; GrupoParcial: o primeiro que falhou
 };
 struct ConexaoUi {
   EstadoConexao estado = EstadoConexao::SemConfiguracao;
@@ -154,7 +155,7 @@ struct Intencao {
     ApagarComodo, Organizar, ConfigurarPainel, DefinirSilencio, AtualizarAparelhos,
     TentarDeNovo, MostrarCodigoPareamento, DefinirReserva, RemoverPainel,
     ModoDiagnostico, AbrirPortal, FecharPortal, ApagarConfiguracao, SalvarDeck,
-    BuscarCidade, EscolherCidade, DefinirSensor
+    BuscarCidade, EscolherCidade, DefinirSensor, VerToque
   };
   Tipo tipo = Tipo::TentarDeNovo;
   std::string aparelho_id, codigo, toque_id, painel_id, de, ate;

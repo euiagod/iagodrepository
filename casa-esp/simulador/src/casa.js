@@ -35,8 +35,8 @@ class Casa {
     if (this.p.length === 1) { this.p[0].tick(ms); this.trocar(); return; }
     for (let f = ms; f > 0; f -= passo) { for (const x of this.p) x.tick(Math.min(passo, f)); this.trocar(); }
   }
-  // Espera o que estiver se mexendo parar (o que não tem fim, como a campainha, não conta).
-  assentar(i = 0, limite = 1500) { for (let t = 0; t < limite && this.p[i].tela().animando; t += 40) this.avancar(40); this.avancar(40); }
+  // Espera o que estiver se mexendo parar (o que não tem fim, como a campainha, não conta) e a tela nova aceitar toques.
+  assentar(i = 0, limite = 1500) { for (let t = 0; t < limite; t += 40) { const { animando, guarda } = this.p[i].tela(); if (!animando && !guarda) break; this.avancar(40); } this.avancar(40); }
   toque(i, x, y, segurar = 60) { this.p[i].dedo(x, y, true); this.avancar(segurar); this.p[i].dedo(x, y, false); this.avancar(60); }
   arrastar(i, de, ate, passos = 12) {
     for (let k = 0; k <= passos; k++) { this.p[i].dedo(Math.round(de[0] + (ate[0] - de[0]) * k / passos), Math.round(de[1] + (ate[1] - de[1]) * k / passos), true); this.avancar(20); }

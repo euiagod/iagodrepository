@@ -20,7 +20,7 @@ const char* const kBuscaCidade[] = {"nenhuma", "buscando", "escolher", "nada_enc
 const char* const kDestaque[] = {"ambar", "violeta"};
 const char* const kCiclo[] = {"parado", "pendente", "confirmado", "falhou"};
 const char* const kErro[] = {nullptr, "json_invalido", "versao", "tipo_desconhecido", "aparelho_desconhecido", "controle_desconhecido", "valor_fora_da_faixa", "aparelho_sem_sinal", "sem_conexao", "limitado", "so_no_principal", "campo_invalido"};
-const char* const kIntencaoTipo[] = {"definir", "apagar_tudo", "silenciar", "fechar_toque", "testar_campainha", "escolher_campainha", "aprender_campainha", "salvar_regra_toque", "permitir_foto", "criar_comodo", "renomear_comodo", "apagar_comodo", "organizar", "configurar_painel", "definir_silencio", "atualizar_aparelhos", "tentar_de_novo", "mostrar_codigo_pareamento", "definir_reserva", "remover_painel", "modo_diagnostico", "abrir_portal", "fechar_portal", "apagar_configuracao", "salvar_deck", "buscar_cidade", "escolher_cidade", "definir_sensor"};
+const char* const kIntencaoTipo[] = {"definir", "apagar_tudo", "silenciar", "fechar_toque", "testar_campainha", "escolher_campainha", "aprender_campainha", "salvar_regra_toque", "permitir_foto", "criar_comodo", "renomear_comodo", "apagar_comodo", "organizar", "configurar_painel", "definir_silencio", "atualizar_aparelhos", "tentar_de_novo", "mostrar_codigo_pareamento", "definir_reserva", "remover_painel", "modo_diagnostico", "abrir_portal", "fechar_portal", "apagar_configuracao", "salvar_deck", "buscar_cidade", "escolher_cidade", "definir_sensor", "ver_toque"};
 template <class E, size_t N>
 bool achar(const char* const (&t)[N], const char* s, E& e) {
   if (!s) return false;
@@ -180,6 +180,7 @@ void por_toque(JsonObject o, const ToqueUi& t) {
   o["repeticoes"] = t.repeticoes;
   o["teste"] = t.teste;
   o["som"] = t.som;
+  o["visto"] = t.visto;
   por_foto(o["foto"].to<JsonObject>(), t.foto);
 }
 }  // namespace
@@ -278,7 +279,7 @@ void por(JsonObject o, const Aviso& a) {
   o["tipo"] = nome(a.tipo);
   JsonObject d = o["dados"].to<JsonObject>();
   if (a.tipo == TipoAviso::FicouSemConexao) { d["de_ms"] = a.de_ms; d["ate_ms"] = a.ate_ms; }
-  if (a.tipo == TipoAviso::GrupoParcial) { d["ok"] = a.ok; d["total"] = a.total; }
+  if (a.tipo == TipoAviso::GrupoParcial) { d["ok"] = a.ok; d["total"] = a.total; d["nome"] = a.nome; }
   if (a.tipo == TipoAviso::Limitado) d["segundos"] = a.segundos;
   if (a.tipo == TipoAviso::SemPrincipal) d["nome"] = a.nome;
 }

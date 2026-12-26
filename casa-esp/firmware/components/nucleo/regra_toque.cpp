@@ -1,4 +1,5 @@
 #include "regra_toque.h"
+#include <algorithm>
 
 namespace casa {
 using namespace tempos;
@@ -9,7 +10,7 @@ void FonteToqueRegra::evento(const EventoNuvem& e) {
   anterior_ = e.valor;
   int64_t agora = r_.epoch_ms();
   if (e.quando_ms > 0 && agora > 0 && agora - e.quando_ms > kEventoVelho) return;
-  if (e.quando_ms > 0 && e.quando_ms == ultimo_) return;  // o mesmo aviso, entregue de novo
+  if (e.quando_ms > 0 && std::find(contados_.begin(), contados_.end(), e.quando_ms) != contados_.end()) return;  // o mesmo aviso, entregue de novo
   bool conta = false;
   switch (regra_->comparacao) {
     case Comparacao::QualquerMudanca: conta = true; break;  // todo aviso do código, mesmo com valor repetido
@@ -20,7 +21,7 @@ void FonteToqueRegra::evento(const EventoNuvem& e) {
       break;
     }
   }
-  if (conta) ultimo_ = e.quando_ms;
+  if (conta) contados_[vez_++ % contados_.size()] = e.quando_ms;
   if (conta && f_) f_(e.quando_ms);
 }
 

@@ -73,6 +73,8 @@ constexpr int kInterruptor = 160, kDialogo = 180, kFaixa = 200;
 constexpr int kCampainha = 380, kPulso = 1600, kFoto = 320;
 constexpr int kGiro = 960;                                // uma volta do indicador de espera
 constexpr int kDormir = 600, kAcordar = 150;
+constexpr int kGuarda = 450;                              // tela ou diálogo recém-aberto não aceita toque: é o segundo de um toque duplo
+constexpr int kGuardaCampainha = 700;                     // idem no aviso: a pessoa mirava outra coisa
 int32_t suave(const lv_anim_t*);     // chega devagar: o padrão
 inline lv_anim_path_cb_t sair() { return lv_anim_path_ease_in; }
 inline lv_anim_path_cb_t direto() { return lv_anim_path_linear; }

@@ -145,9 +145,11 @@ void Nucleo::Interno::lan_mensagem(const std::string& de, JsonObjectConst m) {
     }
     tem_espelho = true;
   } else if (t == "toque") {
-    camp.tocar(agora(), m["quando"] | (int64_t)0, m["teste"] | false, m["id"] | "", true);
+    camp.tocar(agora(), m["quando"] | (int64_t)0, m["teste"] | false, m["id"] | "", !(m["de_novo"] | false));
   } else if (t == "silenciar") {
     camp.silenciar(m["id"] | "");
+  } else if (t == "visto") {
+    camp.ver(m["id"] | "");
   } else if (t == "foto") {
     int e = m["estado"] | 0, r = m["motivo"] | 0;
     if (e >= 0 && e <= (int)EstadoFoto::Indisponivel && r >= 0 && r <= (int)MotivoSemFoto::Limite)

@@ -75,6 +75,7 @@ void tela_repouso(lv_obj_t* p) {
   std::string s = txt::data(e.hora_ms, f);
   if (e.clima.valido) s += (s.empty() ? "" : "  ·  ") + std::to_string(e.clima.graus) + "° " + txt::ceu(e.clima.ceu, e.clima.dia);
   texto(p, s, 20, 196, 440, tema::nome(), 0x8B9097, LV_TEXT_ALIGN_CENTER);
+  if (auto v = txt::visita_perdida(e); !v.empty()) texto(p, v, 20, 236, 440, tema::corpo(), 0xD9DCDF, LV_TEXT_ALIGN_CENTER);
   s.clear();
   if (e.conexao.estado == EstadoConexao::ChaveInvalida) s = "Chave da Tuya recusada";
   else if (e.conexao.estado != EstadoConexao::Pronto && !(e.conexao.estado == EstadoConexao::SemTempoReal && !e.conexao.desatualizado)) s = "Campainha sem aviso";

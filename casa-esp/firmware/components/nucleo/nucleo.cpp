@@ -63,6 +63,15 @@ Nucleo::Interno::Interno(Portas portas)
               d["quando"] = r.t.quando_epoch_ms;
               d["teste"] = r.teste;
               pn.a_todos(d);
+            },
+            [this](const Campainha::Registro& r) {
+              if (eh_espelho()) return;
+              JsonDocument d;
+              d["t"] = "toque";
+              d["id"] = r.t.id;
+              d["quando"] = p.relogio.epoch_ms();
+              d["de_novo"] = true;
+              pn.a_todos(d);
             }}),
       pn(p.lan, p.relogio, p.aleatorio,
          {[this] { salvar_pares(); sujo = true; },

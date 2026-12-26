@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <map>
 #include <ArduinoJson.h>
+#include "dedo.h"
 #include "medidor.h"
 #include "ui_interno.h"
 
@@ -86,11 +87,6 @@ lv_obj_t* rolavel(lv_obj_t* o) {  // a lista da tela
   }
   return nullptr;
 }
-bool dedo_na_tela() {
-  for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i))
-    if (lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) return true;
-  return false;
-}
 bool deslizando(lv_obj_t* o) {  // rolagem que a LVGL está terminando sozinha
   if (lv_obj_is_scrollable(o) && lv_anim_get(o, nullptr)) return true;
   for (uint32_t i = 0; i < lv_obj_get_child_count(o); ++i) if (deslizando(lv_obj_get_child(o, i))) return true;
@@ -166,21 +162,22 @@ void dialogo() {
     animar(f, ex_sobe, 0, tema::kA, mov::kDialogo, mov::sair());
     animar(g_dial, ex_nevoa, 256, 256, mov::kDialogo, mov::direto(), 0, apagar_no_fim);
     g_dial = nullptr;
+    dedo::guardar(mov::kGuarda);
     if (g_sono == Sono::Nao) animar(g_palco.corpo, ex_nevoa, 100, 256, mov::kDialogo);
     return;
   }
   bool novo = !g_dial;
   if (novo) {
     g_dial = raiz_nova(g_raiz, 0, 0, tema::kL, tema::kA, -1);
+    dedo::guardar(mov::kGuarda);
     lv_obj_set_clickable(g_dial, true);  // nada de baixo pode ser tocado
     animar(g_palco.corpo, ex_nevoa, 256, 100, mov::kDialogo);
   }
   auto d = *g_dialogo;
   comecar(g_dial);
-  int util = 408, longo = d.texto.size() > 90;
-  auto n = longo ? Nome{tema::corpo(), 5 * 26} : caber(d.texto, util, 90);
-  if (!longo && n.fonte != tema::nome()) n = {tema::nome(), 60};
-  int a = n.altura + 24 + 20 + 72 + 16;
+  constexpr int util = 408, kResto = 24 + 20 + 72 + 16;
+  auto n = caber_inteiro(d.texto, util, tema::kA - 8 - kResto);
+  int a = n.altura + kResto;
   Visual v;
   v.fundo = tema::kCartao;
   v.borda = tema::kBorda;
@@ -207,6 +204,8 @@ void montar() {
       proibir(antes.janela);
     }
     bool normal = g_cena == Cena::Normal;
+    bool avancou = normal && g_pilha.size() > g_fundura;
+    dedo::guardar(g_cena == Cena::Campainha ? mov::kGuardaCampainha : mov::kGuarda, avancou ? "voltar" : nullptr);
     abre = antes.janela && ((normal && g_pilha.size() > g_fundura && !da_campainha) || g_cena == Cena::Campainha) && !de_dormir;
     fecha = antes.janela && normal && !de_dormir && (da_campainha || g_pilha.size() < g_fundura);
     if (g_cena != Cena::Repouso) nevoa_para(tema::kFundo);
@@ -261,6 +260,8 @@ void despertar() {  // desistiu de dormir no meio do caminho
 
 const EstadoUi& est() { return *g_e; }
 int deck() { return g_deck; }
+const Lugar& lugar() { return g_pilha.back(); }
+bool lugar_visivel() { return g_cena == Cena::Normal; }
 bool tela_nova() { return g_nova; }  // voltando não conta: a tela já estava lá
 int pagina_atual() {
   auto ps = paginas();
@@ -282,6 +283,7 @@ void ir(T t, std::string a, std::string b) {
   l.a = std::move(a);
   l.b = std::move(b);
   l.origem = origem_tocada();
+  if (t == T::Toques || t == T::Foto) ver_visitas();
   g_rolagem.erase(std::string(nome_tela(t)) + "/" + l.a + "/" + l.b);
   g_pilha.push_back(std::move(l));
   refazer();
@@ -294,13 +296,6 @@ bool mandar(const Intencao& i) {
   if (e != Erro::Nenhum) avisar(txt::erro(e));
   refazer();
   return e == Erro::Nenhum;
-}
-bool definir(const std::string& ap, const std::string& c, Valor v) {
-  Intencao i = pedido(Intencao::Tipo::Definir);
-  i.aparelho_id = ap;
-  i.codigo = c;
-  i.valor = std::move(v);
-  return mandar(i);
 }
 std::shared_ptr<const Imagem> foto(const std::string& t) { return g_lig.foto(t); }
 void avisar(const std::string& s) {
@@ -322,6 +317,7 @@ void avisar(const std::string& s) {
   if (!havia) animar(g_aviso, ex_sobe, -a - 10, 0, mov::kFaixa);
 }
 void chave_agora_nao() { g_chave_vista = true; refazer(); }
+void mostrar_chave() { g_chave_vista = false; refazer(); }
 
 void iniciar(Ligacoes l) {
   g_lig = std::move(l);
@@ -382,14 +378,14 @@ void passo(const EstadoUi& e) {
     if (g_busca == BuscaCidade::Nenhuma && e.papel != Papel::Secundario && g_pilha.back().tela != T::Clima && !g_repouso) ir(T::Clima);
     g_busca = e.clima.busca;
   }
+  if (e.rev != g_rev) acompanhar(e);
   Cena c = qual_cena();
   bool trocou = c != g_cena;
   if (!trocou && !g_refazer && e.rev == g_rev) return;
   if (trocou && c == Cena::Campainha) {
     g_dialogo.reset();
-    for (lv_indev_t* i = lv_indev_get_next(nullptr); i; i = lv_indev_get_next(i))
-      if (lv_indev_get_state(i) == LV_INDEV_STATE_PRESSED) { lv_indev_reset(i, nullptr); lv_indev_wait_release(i); }  // o dedo de antes não aperta "Fechar"
-  } else if (trocou && dedo_na_tela()) {
+    dedo::largar();  // o dedo de antes não aperta "Fechar"
+  } else if (trocou && dedo::na_tela()) {
     return;  // outra tela não aparece debaixo do dedo
   }
   g_cena = c;
@@ -407,6 +403,6 @@ std::string tela_json() {
   std::string a;
   serializeJson(j, a);
   return std::string("{\"tela\":\"") + nome_cena() + "\",\"deck\":\"" + dk + "\",\"dialogo\":" + (g_dial ? "true" : "false") + ",\"repouso\":" + (g_cena == Cena::Repouso ? "true" : "false") +
-         ",\"animando\":" + (transicoes() || rolando() || g_sono == Sono::Indo ? "true" : "false") + ",\"aviso\":" + a + "," + s.substr(1);
+         ",\"animando\":" + (transicoes() || rolando() || g_sono == Sono::Indo ? "true" : "false") + ",\"guarda\":" + (dedo::em_guarda() ? "true" : "false") + ",\"aviso\":" + a + "," + s.substr(1);
 }
 }  // namespace ui

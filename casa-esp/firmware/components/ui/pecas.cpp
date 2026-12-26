@@ -35,6 +35,14 @@ Nome caber(const std::string& s, int l, int a, const lv_font_t* maior) {
   return {f, 2 * linha_de(f) <= a ? 2 * linha_de(f) : linha_de(f)};
 }
 
+Nome caber_inteiro(const std::string& s, int l, int a) {
+  int h = medir(s, tema::nome(), l).y;
+  if (h <= std::min(a, 3 * linha_de(tema::nome()))) return {tema::nome(), h};
+  h = medir(s, tema::corpo(), l).y;
+  if (h <= a) return {tema::corpo(), h};
+  return {tema::apoio(), std::min<int>(a, medir(s, tema::apoio(), l).y)};
+}
+
 lv_obj_t* botao(lv_obj_t* pai, int x, int y, int l, int a, const std::string& id, const std::string& r, Cb cb, bool pr, int32_t fundo, uint32_t letra, const char* ic) {
   Visual v;
   v.fundo = fundo;
@@ -294,11 +302,12 @@ uint32_t cor_da_luz(const Aparelho& a) {
 }
 
 // ------------------------------------------------------------------ cartão de aparelho
-void alternar(const Aparelho& a, const Controle& c) {
-  if (!a.online) return avisar(txt::erro(Erro::AparelhoSemSinal));
-  auto atual = c.desejado ? c.desejado : c.confirmado;
-  auto* b = atual ? std::get_if<bool>(&*atual) : nullptr;
-  definir(a.id, c.codigo, Valor(!(b && *b)));
+std::string o_que_couber(const std::string& longo, const std::string& curto, int l, int a) {
+  return cabe(longo, tema::apoio(), l, a >= 2 * linha_de(tema::apoio()) ? 2 : 1) ? longo : curto;
+}
+int altura_estado(const std::string& s, int l, int a) {
+  int lh = linha_de(tema::apoio());
+  return 2 * lh <= a && !cabe(s, tema::apoio(), l, 1) ? 2 * lh : lh;
 }
 void cartao_controle(lv_obj_t* pai, int x, int y, int l, int a, const Aparelho& ap, const Controle* c, const std::string& id) {
   const auto& d = tema::d();
@@ -306,10 +315,12 @@ void cartao_controle(lv_obj_t* pai, int x, int y, int l, int a, const Aparelho& 
   bool aceso = v && *v && ap.online, mini = l < 170, alto = a >= 190, deitado = !mini && a < 108;
   bool detalhe = !mini && !deitado && c;  // sem controle, o cartão todo já abre a tela
   std::string e = txt::estado(ap, c);
+  std::string curto = txt::estado(ap, c, true);  // "Ligada?" onde a frase não cabe
+  if (mini) e = curto;
   bool falhou = c && ap.online && ciclo(*c) == Ciclo::Falhou;
   int pct = aceso ? intensidade_pct(ap).value_or(-1) : -1;  // -1: não tem
   bool varias = c && interruptores(ap).size() > 1;
-  if (varias && !mini) e = txt::nome_controle(*c) + " · " + e;
+  if (varias && !mini) { e = txt::nome_controle(*c) + " · " + e; curto = txt::nome_controle(*c) + " · " + curto; }
   else if (pct >= 0 && !alto && !mini && e == "Ligada") e += " · " + std::to_string(pct) + "%";
   Visual vis;
   vis.aceso = aceso;
@@ -332,11 +343,14 @@ void cartao_controle(lv_obj_t* pai, int x, int y, int l, int a, const Aparelho& 
   } else if (deitado) {
     int tx = vis.ix + vis.ir + 12, util = l - tx - 10;
     auto n = caber(ap.nome, util, a - lh - 6);
-    int t = (a - n.altura - lh) / 2;
+    e = o_que_couber(e, curto, util, a - n.altura - 4);
+    int eh = altura_estado(e, util, a - n.altura - 4), t = (a - n.altura - eh) / 2;
     texto(o, ap.nome, tx, t, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura, d.sobre);
-    texto(o, e, tx, t + n.altura, util, tema::apoio(), fraco, LV_TEXT_ALIGN_LEFT, 0, d.sobre_fraco);
+    texto(o, e, tx, t + n.altura, util, tema::apoio(), fraco, LV_TEXT_ALIGN_LEFT, eh, d.sobre_fraco);
   } else {
-    int util = l - 2 * rec, ye = a - rec - lh + 4;
+    int util = l - 2 * rec, livre = a - vis.iy - vis.ir - rec - 28;
+    e = o_que_couber(e, curto, l - rec - 6, livre);
+    int eh = altura_estado(e, l - rec - 6, livre), ye = a - rec - eh + 4;
     auto n = caber(ap.nome, util, ye - (vis.iy + vis.ir) - 2);
     texto(o, ap.nome, rec, ye - n.altura, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura, d.sobre);
     std::string valor = pct >= 0 && !vis.pendente ? std::to_string(pct) + "%" : "";
@@ -346,7 +360,7 @@ void cartao_controle(lv_obj_t* pai, int x, int y, int l, int a, const Aparelho& 
       auto* um = achar_leitura(ls, TipoLeitura::Umidade);
       if (alto && t && !t->velha) { e = um ? "Umidade " + um->texto : "Temperatura"; valor = t->texto; if (auto k = valor.find(" °C"); k != std::string::npos) valor = valor.substr(0, k) + "°"; }
     }
-    texto(o, e, rec, ye, l - rec - 6, tema::apoio(), fraco, LV_TEXT_ALIGN_LEFT, 0, d.sobre_fraco);
+    texto(o, e, rec, ye, l - rec - 6, tema::apoio(), fraco, LV_TEXT_ALIGN_LEFT, eh, d.sobre_fraco);
     if (alto && !valor.empty()) texto(o, valor, rec, ye - n.altura - 50, util, tema::grande(), tema::kTexto, LV_TEXT_ALIGN_LEFT, 0, d.sobre);
   }
   std::string aid = ap.id, cod = c ? c->codigo : "";

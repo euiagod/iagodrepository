@@ -12,12 +12,25 @@ const Campainha::Registro* Campainha::aberto() const { return aberto_.empty() ? 
 
 bool Campainha::tocar(Ms agora, int64_t epoch, bool teste, const std::string& novo, bool ja_contado) {
   Ms& ultimo = teste ? ultimo_teste_ : ultimo_;  // um teste nunca esconde um toque real
-  if (!ja_contado && agora - ultimo < kMesmoToque) return false;
   Registro* a = const_cast<Registro*>(aberto());
+  if (!ja_contado && agora - ultimo < kMesmoToque) {
+    if (a && !teste && !a->teste && g_.repetiu) g_.repetiu(*a);
+    return false;
+  }
   if (teste && a && !a->teste) return false;
+  // Toque de verdade não soma em teste; e o que o principal separou continua separado.
+  if (a && !teste && (a->teste || (ja_contado && a->t.id != novo))) { encerrar(); a = nullptr; }
   ultimo = agora;
-  if (a && a->teste && !teste) { fechar(aberto_); a = nullptr; }  // toque de verdade não soma em teste
+  if (!a) {
+    auto it = std::find_if(r_.begin(), r_.end(), [&](auto& x) { return x.t.id == novo; });
+    if (it != r_.end()) {  // fechado aqui, mas ainda aberto no principal: é o mesmo aviso, de volta
+      r_.splice(r_.begin(), r_, it);
+      a = &r_.front();
+      aberto_ = novo;
+    }
+  }
   if (a) {
+    a->t.visto = false;
     ++a->repeticoes;
     a->em = agora;
     a->t.quando_epoch_ms = epoch;
@@ -51,18 +64,29 @@ bool Campainha::silenciar(const std::string& id) {
   if (id != aberto_ || aberto_.empty()) return false;
   if (!som_) return true;
   som_ = false;
-  const_cast<Registro*>(aberto())->t.atendido = true;
+  const_cast<Registro*>(aberto())->t.visto = true;
   g_.parar_som();
   ++rev_;
   return true;
 }
 bool Campainha::fechar(const std::string& id) {
   if (id != aberto_ || aberto_.empty()) return false;
+  auto* a = const_cast<Registro*>(aberto());
+  a->t.visto = true;
+  (a->teste ? ultimo_teste_ : ultimo_) = -1000000;  // o próximo aperto é outro toque
+  encerrar();
+  return true;
+}
+void Campainha::encerrar() {
   if (som_) { som_ = false; g_.parar_som(); }
   aberto_.clear();
   aparar();
   ++rev_;
-  return true;
+}
+void Campainha::ver(const std::string& id) {
+  for (auto& x : r_)
+    if (id.empty() ? x.t.id != aberto_ : x.t.id == id) x.t.visto = true;
+  ++rev_;
 }
 
 void Campainha::foto(Ms agora, const std::string& id, EstadoFoto e, MotivoSemFoto m, std::shared_ptr<Imagem> img) {
@@ -80,7 +104,7 @@ void Campainha::foto(Ms agora, const std::string& id, EstadoFoto e, MotivoSemFot
 
 void Campainha::passo(Ms agora) {
   if (aberto_.empty()) return;
-  if (agora >= fecha_em_) { fechar(std::string(aberto_)); return; }
+  if (agora >= fecha_em_) { encerrar(); return; }
   if (som_ && agora < som_ate_ && agora >= som_prox_) {
     som_prox_ = agora + kSomRepete;
     g_.tocar_som();

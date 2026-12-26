@@ -2,6 +2,7 @@
 #pragma once
 #include <string>
 #include <vector>
+#include "acoes.h"
 #include "arvore.h"
 #include "tema.h"
 #include "textos_ptbr.h"
@@ -19,13 +20,14 @@ struct Dialogo { std::string texto, sim, nao; Cb ao_sim, ao_nao; const char* ico
 const casa::EstadoUi& est();
 void ir(T, std::string a = "", std::string b = "");
 void voltar();
+const Lugar& lugar();             // o topo da pilha
+bool lugar_visivel();             // falso com campainha, repouso ou configuração por cima
 int deck();                       // índice do deck na frente
 int pagina_atual();
 void por_pagina_atual(int);       // o dedo ou uma aba chegou nesta página
 void perguntar(Dialogo);
 bool mandar(const casa::Intencao&);  // mostra o erro, se houver
 casa::Intencao pedido(casa::Intencao::Tipo);
-bool definir(const std::string& ap, const std::string& codigo, casa::Valor);
 std::shared_ptr<const casa::Imagem> foto(const std::string& toque);
 void avisar(const std::string&);
 void refazer();
@@ -48,11 +50,13 @@ const char* icone_de(const std::string&);
 const char* icone_comodo(const std::string& nome);
 const char* icone_ceu(casa::TempoCeu, bool dia);
 struct Nome { const lv_font_t* fonte; int altura; };
+Nome caber_inteiro(const std::string&, int largura, int altura_max);  // a maior letra em que o texto todo aparece
 Nome caber(const std::string&, int largura, int altura_max, const lv_font_t* maior = tema::nome());  // letra e altura em que o nome cabe
 // Foto inteira, sem cortar nem distorcer, centrada na caixa. Devolve a altura usada.
 int desenhar_foto(lv_obj_t* pai, int x, int y, int l, int a, const casa::ToqueUi&);
+int altura_estado(const std::string&, int largura, int altura_max);  // uma linha, ou duas se precisar e couber
+std::string o_que_couber(const std::string& longo, const std::string& curto, int largura, int altura_max);
 void cartao_controle(lv_obj_t* pai, int x, int y, int l, int a, const casa::Aparelho&, const casa::Controle*, const std::string& id);
-void alternar(const casa::Aparelho&, const casa::Controle&);
 struct Distribuicao { int x, y, l, a; };
 Distribuicao lugar_cartao(int i, int n, int l, int a);  // 1 = tudo; 2 = lado a lado; 3 = um em pé e dois; 4 = grade
 std::vector<int> por_pagina(int n);                     // quantos cartões em cada página, até 4, sem sobrar um sozinho
@@ -89,7 +93,7 @@ void tela_chave(lv_obj_t*);
 void tela_repouso(lv_obj_t*);
 void tela_ajustes(lv_obj_t*, const Lugar&);
 void chave_agora_nao();
-void confirmar_apagar(const std::optional<std::string>& comodo);
+void mostrar_chave();                 // desfaz o "Agora não"
 std::vector<const casa::Aparelho*> do_comodo(const std::string& id);  // "" = sem cômodo
 struct Pag { int deck, parte; };
 std::vector<Pag> paginas();           // o Início inteiro, da esquerda para a direita

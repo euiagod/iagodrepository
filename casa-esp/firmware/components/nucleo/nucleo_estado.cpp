@@ -92,6 +92,7 @@ void Nucleo::Interno::montar() {
     u.ha_s = (int)((t - r.em) / 1000);
     u.repeticoes = r.repeticoes;
     u.teste = r.teste;
+    u.visto = r.t.visto;
     u.som = &r == camp.aberto() && camp.som() && !em_silencio();
     u.foto.estado = r.t.foto;
     u.foto.motivo = r.t.motivo;

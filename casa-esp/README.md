@@ -56,7 +56,7 @@ Para passar de `painel` para `painel_cifrado`, apague a placa antes (`pio run -d
 
 ### Automação no simulador (`window.casa`)
 
-`montar('um'|'dois'|'sozinhos'|'novo')`, `ritmo(0)` para o relógio, `avancar(ms)`, `estado(i)`, `tela(i)` (alvos e textos visíveis; `animando` diz se algo ainda se move), `assentar(i)` (anda até parar), `destaque('ambar'|'violeta')`, `tocar(id, i)`, `toque(x, y, i)`, `arrastar([x,y],[x,y], i)`, `intencao({tipo…}, i)`, `cenario({tipo…}, i)`, `extra(i)` (sons, brilho, pedidos, registro, `memoria` em uso e `medidas` de quadros e área redesenhada), `zerarMedidas(i)`. `i` é o painel, 0 ou 1.
+`montar('um'|'dois'|'sozinhos'|'novo')`, `ritmo(0)` para o relógio, `avancar(ms)`, `estado(i)`, `tela(i)` (alvos e textos visíveis; `animando` diz se algo ainda se move; `guarda`, se a tela recém-aberta ainda ignora toques), `assentar(i)` (anda até parar), `destaque('ambar'|'violeta')`, `tocar(id, i)`, `toque(x, y, i)`, `arrastar([x,y],[x,y], i)`, `intencao({tipo…}, i)`, `cenario({tipo…}, i)`, `extra(i)` (sons, brilho, pedidos, registro, `memoria` em uso e `medidas` de quadros e área redesenhada), `zerarMedidas(i)`. `i` é o painel, 0 ou 1.
 
 Na placa, as mesmas medidas saem no monitor serial a cada 10 s.
 

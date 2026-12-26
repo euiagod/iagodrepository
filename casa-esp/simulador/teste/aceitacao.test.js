@@ -28,7 +28,7 @@ test('T42 T44: telas alcançadas pelo dedo, tamanhos, sobreposição e textos in
     for (const [f] of dentro) { m.tocar(f); visitar(id + ' > ' + f); m.tocar('voltar'); }
     m.tocar('voltar'); assert.equal(m.tela.tela, 'ajustes', 'voltar de ' + id);
   }
-  m.tocar('ajuste/outros'); m.tocar('codigo'); assert.ok(m.tem('Digite este código no outro painel:')); visitar('código');
+  m.tocar('ajuste/outros'); m.tocar('codigo'); assert.ok(m.tem('digite este código:')); visitar('código');
 });
 
 test('T42 T44: campainha, foto, repouso, chave e configuração', async () => {
@@ -52,7 +52,7 @@ test('T42 T44: campainha, foto, repouso, chave e configuração', async () => {
   const n = await criar([{ painel: 'p1', configurado: false }], 1000);
   if (n.alvo('abrir_portal')) { conferir(n, 'boas-vindas'); n.tocar('abrir_portal'); }
   conferir(n, 'portal');
-  for (const [r, t] of [['senha_wifi_errada', 'Senha do Wi-Fi incorreta.'], ['chave_recusada', 'A Tuya não aceitou esta chave.'], ['regiao_desconhecida', 'Não reconheço a região desta chave.']]) {
+  for (const [r, t] of [['senha_wifi_errada', 'A senha do Wi-Fi da sua casa não funcionou.'], ['chave_recusada', 'A Tuya não aceitou esta chave.'], ['regiao_desconhecida', 'Não reconheço a região desta chave.']]) {
     n.cenario({ tipo: 'portal_enviar', resultado: r }); assert.ok(n.tem('Testando') || n.tem(t)); n.avancar(15000); assert.ok(n.tem(t), r + ': ' + n.textos); conferir(n, 'portal ' + r);
   }
   n.cenario({ tipo: 'cofre', cheio: true }); n.cenario({ tipo: 'portal_enviar', resultado: 'ok' });
@@ -95,7 +95,7 @@ test('T4: casa grande rola até o último e nada vaza', async () => {
 test('T5: casa estranha mostra o que dá e não trava', async () => {
   const m = await criar(); m.cenario({ tipo: 'casa', nome: 'estranha' }); m.avancar(60000);
   let achou = false;
-  for (const c of ['comodo/c1', 'comodo/c2']) { m.tocar(c); for (let k = 0; k < 5; k++) { conferir(m, 'estranha', true); achou ||= m.tem('Sem controle disponível'); m.passar(1); } m.tocar('voltar'); }
+  for (const c of ['comodo/c1', 'comodo/c2']) { m.tocar(c); for (let k = 0; k < 5; k++) { conferir(m, 'estranha', true); achou ||= m.tem('Sem controle'); m.passar(1); } m.tocar('voltar'); }
   assert.ok(achou);
 });
 

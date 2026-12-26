@@ -18,8 +18,8 @@ void grupo(lv_obj_t* l, const Controle& c) {  // título de um conjunto de botõ
   std::string s = andamento(c);
   paragrafo(l, txt::nome_controle(c) + (s.empty() ? "" : " · " + s), c.fase == FaseComando::Falhou || c.fase == FaseComando::SemConfirmacao ? tema::kProblema : tema::kTextoFraco);
 }
-void faixa(lv_obj_t* l, const std::string& aid, const Controle& c) {
-  std::string cod = c.codigo;
+void faixa(lv_obj_t* l, const Aparelho& a, const Controle& c) {
+  std::string cod = c.codigo, aid = a.id;
   int& y = fluxo(l);
   constexpr int kL = tema::kL - 2 * tema::kMargem;
   lv_obj_t* o = caixa(l, tema::kMargem, y, kL, 104, tema::kCartao, tema::kRaioMenor + 2, "f/" + cod);
@@ -35,22 +35,24 @@ void faixa(lv_obj_t* l, const std::string& aid, const Controle& c) {
   r.minimo = c.minimo > 0 ? 1 : 0;
   if (n) r.valor = std::max(r.minimo, para_pct(c, *n));
   r.cor = tema::d().cheio;
+  r.apagado = luz_apagada(a);
   r.pendente = c.desejado.has_value();
   Controle k = c;
   if (s.empty()) r.ao_mover = [t, k](int v) { mudar_texto(t, valor_escrito(k, v)); };
-  r.ao_soltar = [aid, cod, k](int v) { return definir(aid, cod, Valor(de_pct(k, v))); };  // um envio só, ao soltar
+  r.ao_soltar = [aid, cod, k](int v) { return mudar(aid, cod, Valor(de_pct(k, v))); };  // um envio só, ao soltar
   alvo(regua(o, "faixa/" + cod, 16, 42, kL - 32, 56, r), "faixa/" + cod, nullptr);
 }
-void opcoes(lv_obj_t* l, const std::string& aid, const Controle& c) {
-  std::string cod = c.codigo;
+void opcoes(lv_obj_t* l, const Aparelho& a, const Controle& c) {
+  std::string cod = c.codigo, aid = a.id;
   auto& val = c.desejado ? c.desejado : c.confirmado;
   auto* s = val ? std::get_if<std::string>(&*val) : nullptr;
   grupo(l, c);
   int& y = fluxo(l);
   int i = 0;
   for (auto& op : c.opcoes) {
+    if (!oferecer(a, c, op)) continue;
     bool esta = s && *s == op;
-    botao(l, tema::kMargem + (i % 3) * 156, y + (i / 3) * 64, 148, tema::kAlvo, "opcao/" + cod + "/" + op, txt::opcao(op), [aid, cod, op] { definir(aid, cod, Valor(op)); }, false,
+    botao(l, tema::kMargem + (i % 3) * 156, y + (i / 3) * 64, 148, tema::kAlvo, "opcao/" + cod + "/" + op, txt::opcao(op), [aid, cod, op] { mudar(aid, cod, Valor(op)); }, false,
           esta ? tema::d().penumbra : tema::kCartao, esta ? tema::d().realce : tema::kTexto, esta ? tema::kCerto : nullptr);
     ++i;
   }
@@ -66,7 +68,7 @@ void cores(lv_obj_t* l, const std::string& aid, const Controle& c, Cor agora) {
     lv_color_t k = lv_color_hsv_to_rgb((uint16_t)h, 85, 95);
     bool esta = std::abs(agora.h - h) <= 2;
     std::string id = "cor/" + cod + "/" + std::to_string(h);
-    lv_obj_t* o = botao(l, tema::kMargem + (i % 4) * 117, y + (i / 4) * 64, 109, tema::kAlvo, id, "", [aid, cod, h, brilho] { definir(aid, cod, Valor(std::to_string(h) + ",100," + std::to_string(brilho))); }, false,
+    lv_obj_t* o = botao(l, tema::kMargem + (i % 4) * 117, y + (i / 4) * 64, 109, tema::kAlvo, id, "", [aid, cod, h, brilho] { mudar(aid, cod, Valor(std::to_string(h) + ",100," + std::to_string(brilho))); }, false,
                         (int32_t)((uint32_t)k.red << 16 | (uint32_t)k.green << 8 | k.blue));
     simbolo(o, esta ? tema::kCerto : "", 54, 28, 0x101418);
     ++i;
@@ -177,10 +179,10 @@ void tela_aparelho(lv_obj_t* p, const std::string& id, const std::string& modo) 
       }, txt::estado(*a, &c));
     } else if (c.tipo == TipoControle::Faixa) {
       algum = true;
-      faixa(l, aid, c);
+      faixa(l, *a, c);
     } else if (c.tipo == TipoControle::Opcao) {
       algum = true;
-      opcoes(l, aid, c);
+      opcoes(l, *a, c);
     } else if (c.tipo == TipoControle::Cor) {
       if (auto agora = cor_atual(c)) { algum = true; cores(l, aid, c, *agora); }  // formato desconhecido: não oferecer o que não sabemos mandar
     } else if (c.confirmado) {
@@ -198,7 +200,7 @@ void tela_aparelho(lv_obj_t* p, const std::string& id, const std::string& modo) 
       linha(l, "", nome, v, nullptr);
     }
   }
-  if (!algum) paragrafo(l, a->carregando ? "Buscando os controles…" : "Sem controle disponível");
+  if (!algum) paragrafo(l, a->carregando ? "Buscando os controles…" : "Este aparelho não tem controles que o painel conheça.");
   if (tela_nova()) entrar_filhos(l, 0, 14);
 }
 }  // namespace ui

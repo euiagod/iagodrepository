@@ -62,6 +62,7 @@ class Conexao {
   Ms lista_prox_ = -1;  // -1 = nada agendado
   bool lista_voando_ = false;
   Ms ultimo_ok_ = -1000000;
+  Ms confere_de_ = 0, confere_passo_ = 0;  // conferência por REST quando os avisos caem sem nunca terem firmado
   Ws ws_ = Ws::Fechado;
   bool comprovado_ = false, ws_fatal_ = false, conferido_ = false;
   Ms ws_prox_ = 0, ws_desde_ = 0, ws_caiu_ = 0;

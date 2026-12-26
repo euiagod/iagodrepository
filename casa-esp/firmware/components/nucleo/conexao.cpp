@@ -1,4 +1,5 @@
 #include "conexao.h"
+#include <algorithm>
 #include "registro.h"
 
 namespace casa {
@@ -23,6 +24,7 @@ void Conexao::nuvem_nova() {
   largar_ws();
   validado_ = sem_internet_ = chave_ruim_ = ws_fatal_ = comprovado_ = conferido_ = ja_foi_ = false;
   falhas_ = suspeitas_ = limites_ = 0;
+  confere_de_ = confere_passo_ = 0;
   limitado_ate_ = 0;
   ws_prox_ = 0;
   ws_caiu_ = wifi_ok_em_ = r_.agora();
@@ -150,7 +152,7 @@ void Conexao::ao_ws_fechou(int codigo) {
   registrar("Avisos ao vivo fechados, código %d", codigo);
   bool perdeu = comprovado_;
   // Só uma conexão que durou zera a espera: abrir, receber um aviso e cair não prova nada.
-  if (ws_ == Ws::Aberto && agora - ws_desde_ >= kWsComprovado) recuo_ws_.zerar();
+  if (ws_ == Ws::Aberto && agora - ws_desde_ >= kWsComprovado) { recuo_ws_.zerar(); confere_de_ = confere_passo_ = 0; }
   ws_ = Ws::Fechado;
   if (perdeu) {
     comprovado_ = false;
@@ -168,7 +170,15 @@ void Conexao::ao_ws_fechou(int codigo) {
   ws_prox_ = agora + recuo_ws_.proximo();
   // Uma conferência por REST a cada queda; depois disso, só a cada 15 min.
   if (perdeu) conferido_ = false;
-  if (!conferido_ || agora - ultimo_ok_ >= kPollSemTempoReal) agendar_lista(agora + 1500);
+  if (!conferido_ || agora - ultimo_ok_ >= kPollSemTempoReal) {
+    agendar_lista(agora + 1500);
+  } else if (lista_prox_ < 0) {
+    // Caiu sem ter firmado: pode ser a internet. Confere logo, e cada vez mais espaçado.
+    Ms q = std::max(agora + 1500, confere_de_);
+    agendar_lista(q);
+    confere_passo_ = std::min(kPollSemTempoReal, confere_passo_ ? confere_passo_ * 2 : kConfereMin);
+    confere_de_ = q + confere_passo_;
+  }
 }
 
 void Conexao::tentar_de_novo() {

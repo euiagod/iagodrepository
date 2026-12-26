@@ -14,7 +14,7 @@ Medidas feitas no simulador (LVGL 9.6.1, o mesmo código da placa, relógio cont
 | Mexer na intensidade de uma luz apagada também a acende | É o que a pessoa espera; ninguém regula o que não vê |
 | Cômodo com uma única luz regulável abre direto nela | Um toque a menos |
 | Espaços livres do deck viram um só botão "Escolher aparelhos" ou "+" | Antes, blocos vazios dominavam a tela |
-| "Apagar tudo" some da barra quando o deck já tem esse bloco | Estava repetido |
+| "Desligar tudo" some da barra quando o deck já tem esse bloco | Estava repetido |
 | Foto da campainha em 384 × 288, sem corte nem moldura | É o motivo da tela existir |
 | Estado sempre com ícone ou palavra além da cor | Não depende de enxergar cores |
 
@@ -27,9 +27,10 @@ Antes, cada mudança de estado apagava e refazia a tela, o que matava animaçõe
 - toque funciona durante qualquer passagem de tela;
 - a campainha interrompe um arrasto sem enviar nada, e o dedo que já estava na tela não aperta "Fechar".
 
-### Mudança no núcleo
+### Mudanças no núcleo
 
-Uma só: `PainelCfg.destaque` (`ambar` ou `violeta`), guardada com o resto da configuração do painel, com teste em `t_clima.cpp`.
+- `PainelCfg.destaque` (`ambar` ou `violeta`), guardada com o resto da configuração do painel, com teste em `t_clima.cpp`.
+- Regra da campainha, visita não vista e conferência da internet: seção 8.
 
 ## 2. Valores de estilo
 
@@ -115,3 +116,61 @@ Testes alterados porque o desenho mudou:
 - Com quatro aparelhos lado a lado no deck, nomes longos terminam em "…".
 - O anel vermelho de falha contrasta pouco sobre um cartão âmbar aceso; a frase "Não deu certo" é o sinal principal.
 - Quem já tem `firmware/sdkconfig.painel` gerado precisa apagá‑lo uma vez para a memória nova valer.
+
+## 8. Correções do teste de usuário (doc 07)
+
+Só comportamento, gestos e palavras. O desenho não foi trabalhado, porque será trocado. O que cada gesto faz ficou em `acoes.cpp`, e as regras do dedo em `dedo.cpp`, separados das telas, para a nova aparência não mexer nisso.
+
+### Regras do dedo
+
+| Regra | Valor |
+|---|---|
+| Tela ou diálogo que acabou de abrir ou fechar não aceita toque | `mov::kGuarda`, 450 ms. "Voltar" continua valendo em tela que acabou de abrir; rolar também |
+| Aviso da campainha não aceita toque logo que aparece | `mov::kGuardaCampainha`, 700 ms |
+| Toque começado antes da troca | ignorado até o dedo soltar |
+| Régua deitada (intensidade na lista, tom, cor) | encostar não muda nada. Depois de 8 px se decide: para o lado muda o valor; para cima ou para baixo rola a lista e nada é enviado. Um toque sem arrastar vale ao soltar |
+| Gesto interrompido | o valor volta e nada é enviado |
+
+Os tempos são estimativas; ajustar com o dedo na placa.
+
+### Regra da campainha (substitui "outro aviso até 10 s depois é o mesmo toque", do doc 03)
+
+1. Com o aviso **aberto**, outro toque em até 10 s continua sendo o mesmo.
+2. Depois de alguém **fechar**, qualquer toque novo avisa de novo, mesmo segundos depois.
+3. O mesmo aviso entregue de novo pela nuvem, com o horário igual ao de um dos quatro últimos, é ignorado sempre.
+4. Em dois painéis, fechar em um não fecha no outro, e o próximo toque avisa nos dois.
+
+**O que se perde:** se a campainha mandar dois avisos do mesmo aperto com horários diferentes e a pessoa fechar entre um e outro, o painel toca duas vezes. É de propósito: melhor avisar duas vezes do que perder uma visita.
+
+**Visita não vista.** Se o aviso some sozinho, o repouso e o Início mostram "Alguém tocou às 13:00", e o sino ganha um ponto, sem vermelho nem faixa. Some ao abrir "Últimos toques", e em todos os painéis. Fechar ou silenciar já conta como visto. Fica só na memória: desligar o painel apaga a marca, como já apagava o histórico. No contrato: `visto` em cada toque e a intenção `ver_toque`.
+
+### Sem internet
+
+Quando os avisos ao vivo caem antes de completar 40 s, o núcleo agora confere por REST em 1,5 s. As conferências seguintes esperam 15 s, 30 s, 1 min… até 15 min, então uma conexão instável não gera tempestade: 101 pedidos em 24 h no pior caso simulado (eram 95). O caso medido pelo validador (V3) segue em 485.
+
+### Itens do relatório
+
+| Item | Situação |
+|---|---|
+| P1 a P8, T5, T17, T20, T30, T44 | Corrigidos, com teste |
+| P9 | "Desligando 4 aparelhos…", depois "Tudo desligado." ou "Desliguei 3 de 4. Faltou: Luz da sala." |
+| P10 | Fora do cômodo, a falha aparece com o nome: "Abajur: não deu certo." |
+| P11 | O aviso de chave recusada abre a tela que troca a chave |
+| P12 | "Cor" só aparece se a lâmpada tiver cor; "Não perturbe" em português |
+| P13 | "O que aparece no Painel"; a palavra "deck" saiu da tela |
+| P14 | "A senha do Wi‑Fi da sua casa não funcionou. Entre de novo na rede abaixo e confira." |
+| P15 | **Em parte.** O aviso da campainha abre a configuração dela. O convite para criar cômodos pede lugar no novo desenho |
+| P16 | "Ligada · pode ter mudado"; onde não cabe, "Ligada?". O Início segue a mesma regra |
+| P17 | "Desligar tudo", "Excluir cômodo", "Restaurar painel". **Falta** a cor própria dos botões perigosos: é aparência |
+| P18 | Pede confirmação antes de trocar a campainha. O toque antigo vale até ensinar o novo, e a pergunta avisa |
+| P19 a P22 | **Não feitos**: gosto, e o desenho está sendo refeito |
+| Duas frases soltas | O código do outro painel agora diz onde digitar; "plano B no guia" virou uma instrução |
+
+Contraste dos cartões e do anel de falha, e borda dos cômodos vista de longe, também ficam para o novo desenho.
+
+### Testes desta rodada
+
+- Novos: `firmware/teste/t_usuario.cpp` (10) e `simulador/teste/usuario.test.js` (17). Rodados antes do conserto, falharam 8 e 16. Os outros três já passavam: impedem que o conserto quebre a regra dos 10 s, crie tempestade de pedidos ou estrague o arrasto para o lado.
+- Alterados pela troca de texto: "Digite este código…", "Sem controle disponível" e "Senha do Wi‑Fi incorreta" em `aceitacao.test.js`.
+- O dedo de mentira agora espera a guarda acabar antes de tocar, como faria uma pessoa. Os testes de toque duplo não esperam.
+- `verificar.sh --cifrado` completo: 115 testes do núcleo e 47 da interface passam. Firmware: RAM fixa 45 740 B e flash 1 933 991 B (com cofre cifrado, 46 356 B e 1 943 339 B).

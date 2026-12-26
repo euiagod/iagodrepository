@@ -16,6 +16,7 @@ constexpr Ms kWsFatalTenta = 30 * 60 * 1000;
 constexpr Ms kWsAbrirLimite = 20000;
 constexpr Ms kDesatualizadoApos = 10000;
 constexpr Ms kPollSemTempoReal = 15 * 60 * 1000;
+constexpr Ms kConfereMin = 15000;              // [S] entre conferências por REST com os avisos instáveis; dobra até 15 min
 constexpr Ms kRecuoMax = 60000;
 constexpr Ms kReleituraMin = 60000;
 constexpr Ms kEntreAparelhos = 1000;

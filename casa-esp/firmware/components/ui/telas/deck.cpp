@@ -84,7 +84,7 @@ void bloco(lv_obj_t* p, const Deck& d, const Bloco& b, int x, int y, int l, int 
         onde = "Cômodo removido";
         for (auto& k : e.comodos) if (k.id == b.comodo_id) onde = k.nome;
       }
-      return alvo(acao(p, id, x, y, l, a, tema::kEnergia, "Apagar tudo", onde), id, [c] { confirmar_apagar(c); }, true);
+      return alvo(acao(p, id, x, y, l, a, tema::kEnergia, "Desligar tudo", onde), id, [c] { confirmar_apagar(c); }, true);
     }
     case TipoBloco::Aparelho: {
       const Aparelho* k = achar_aparelho(e.aparelhos, b.aparelho_id);
@@ -123,7 +123,7 @@ void pagina_deck(lv_obj_t* p, const Deck& d, int a) {
       if (!livre(b)) vaga[k] = false;
     }
   int y = 4, e = tema::kEspaco, usado = faixa_aviso(p, y), n = 0, baixas = 0, linhas = 0;
-  if (bs.empty()) return vazio(p, y, a - y, tema::kGrade, "Este deck está vazio.");
+  if (bs.empty()) return vazio(p, y, a - y, tema::kGrade, "Esta página está vazia.");
   if (usado) y += usado + 4;
   for (int k = 0; k < d.linhas; ++k) if (na[k]) { ++linhas; if (info[k] || vaga[k]) ++baixas; else ++n; }
   int resto = a - y - 2 - (linhas - 1) * e, baixa = tema::kAlvo;

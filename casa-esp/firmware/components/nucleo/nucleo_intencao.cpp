@@ -88,7 +88,10 @@ void Nucleo::Interno::grupo_terminou(const std::string& ap, const std::string& c
   Aviso v{};
   v.tipo = TipoAviso::GrupoParcial;
   v.total = (int)por_ap.size();
-  for (auto& [k, ok] : por_ap) v.ok += ok;
+  for (auto& [k, ok] : por_ap) {
+    v.ok += ok;
+    if (auto* x = ok || !v.nome.empty() ? nullptr : achar(k)) v.nome = x->nome;
+  }
   grupo.reset();
   if (v.ok < v.total) { grupo_aviso = v; grupo_ate = agora() + kAvisoGrupo; }
   sujo = true;
@@ -126,7 +129,22 @@ Erro Nucleo::Interno::executar(const Intencao& i, bool pela_rede) {
       pn.a_todos(d);
       return ok || pela_rede ? Erro::Nenhum : Erro::CampoInvalido;
     }
-    case T::FecharToque: return camp.fechar(i.toque_id) ? Erro::Nenhum : Erro::CampoInvalido;
+    case T::FecharToque: {  // fecha só aqui; que alguém viu vale para todos
+      if (!camp.fechar(i.toque_id)) return Erro::CampoInvalido;
+      Intencao v;
+      v.tipo = T::VerToque;
+      v.toque_id = i.toque_id;
+      return executar(v, false);
+    }
+    case T::VerToque: {
+      camp.ver(i.toque_id);
+      if (espelho) { repassar(Erro::Nenhum); return Erro::Nenhum; }
+      JsonDocument d;
+      d["t"] = "visto";
+      d["id"] = i.toque_id;
+      pn.a_todos(d);
+      return Erro::Nenhum;
+    }
     case T::TestarCampainha:
       if (espelho) return repassar(Erro::Nenhum);
       tocar(0, true);

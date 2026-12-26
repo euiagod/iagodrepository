@@ -76,7 +76,7 @@ struct Toque {
   int64_t quando_epoch_ms = 0;
   EstadoFoto foto = EstadoFoto::Nenhuma;
   MotivoSemFoto motivo = MotivoSemFoto::Nenhum;
-  bool atendido = false;
+  bool visto = false;  // alguém fechou, silenciou ou olhou os últimos toques
 };
 
 struct Imagem {  // RGB565, na ordem de bytes do processador

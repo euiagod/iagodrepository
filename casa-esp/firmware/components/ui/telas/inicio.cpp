@@ -42,8 +42,8 @@ void cartao_comodo(lv_obj_t* p, const Distribuicao& r, int y0, const ComodoUi& c
   std::string id = "comodo/" + (c.id.empty() ? std::string("outros") : c.id);
   lv_obj_t* o = carta(p, id, tema::kMargem + r.x, y0 + r.y, r.l, r.a, vis);
   simbolo(o, c.id.empty() ? tema::kGrade : icone_comodo(c.nome), vis.ix, vis.iy, tema::kTextoFraco, tema::icone(), d.realce);
-  std::string s = txt::comodo(c, (int)v.size()), falta;
-  if (auto k = s.find('\n'); k != std::string::npos) { falta = s.substr(k + 1); s = s.substr(0, k); }
+  std::string s = txt::comodo(c, (int)v.size(), est().conexao.desatualizado), curto = txt::comodo(c, (int)v.size(), est().conexao.desatualizado, true), falta;
+  if (auto k = s.find('\n'); k != std::string::npos) { falta = s.substr(k + 1); s = s.substr(0, k); curto = curto.substr(0, curto.find('\n')); }
   int lh = (int)lv_font_get_line_height(tema::apoio());
   // temperatura: só do sensor que a pessoa escolheu
   std::string graus = c.temperatura ? txt::leitura(*c.temperatura) : "";
@@ -60,23 +60,27 @@ void cartao_comodo(lv_obj_t* p, const Distribuicao& r, int y0, const ComodoUi& c
   }
   if (deitado) {
     int tx = vis.ix + vis.ir + 12, util = r.l - tx - 10 - (tl ? tl + 8 : 0);
-    if (!falta.empty()) s = s.empty() ? falta : falta;
+    if (!falta.empty()) s = curto = falta;
     auto n = caber(c.nome, util, r.a - lh - 6);
-    int t = (r.a - n.altura - lh) / 2;
+    s = o_que_couber(s, curto, util, r.a - n.altura - 4);
+    int eh = altura_estado(s, util, r.a - n.altura - 4), t = (r.a - n.altura - eh) / 2;
     texto(o, c.nome, tx, t, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura);
-    texto(o, s, tx, t + n.altura, util, tema::apoio(), falta.empty() ? tema::kTextoFraco : tema::kProblema, LV_TEXT_ALIGN_LEFT, 0, falta.empty() ? (int32_t)d.realce : -1);
+    texto(o, s, tx, t + n.altura, util, tema::apoio(), falta.empty() ? tema::kTextoFraco : tema::kProblema, LV_TEXT_ALIGN_LEFT, eh, falta.empty() ? (int32_t)d.realce : -1);
     return alvo(o, id, [i = c.id] { ir(T::Comodo, i); }, true);
   }
   int util = r.l - 2 * rec, ye = r.a - rec - lh + 4;
   if (!falta.empty()) {
     if (alto || s.empty()) { texto(o, falta, rec, ye, util, tema::apoio(), tema::kProblema); ye -= s.empty() ? 0 : lh; }
-    else s += " · " + falta;
+    else s = curto = curto + " · " + falta;
   }
   int cima = vis.iy + vis.ir + 2;
+  s = o_que_couber(s, curto, util, ye + lh - cima - 28);
+  int eh = s.empty() ? 0 : altura_estado(s, util, ye + lh - cima - 28);
+  if (eh > lh) ye -= eh - lh;
   auto n = caber(c.nome, util, (s.empty() ? ye : ye) - cima);
   int yn = s.empty() && !falta.empty() ? ye - n.altura : ye - n.altura;
   texto(o, c.nome, rec, yn, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura);
-  if (!s.empty()) texto(o, s, rec, ye, util, tema::apoio(), tema::kTextoFraco, LV_TEXT_ALIGN_LEFT, 0, d.realce);
+  if (!s.empty()) texto(o, s, rec, ye, util, tema::apoio(), tema::kTextoFraco, LV_TEXT_ALIGN_LEFT, eh, d.realce);
   if (alto && !v.empty()) {  // o que há lá dentro, aceso ou não, sem precisar entrar
     int cabem = std::min((util + 10) / 42, largo ? 8 : 5), yi = (cima + yn) / 2, i = 0;
     if (yn - cima >= 34)
@@ -105,12 +109,14 @@ void cabecalho(lv_obj_t* p) {
     texto(p, g, x + 36, m - 15, t.x + 2, tema::nome());
     texto(p, txt::ceu(e.clima.ceu, e.clima.dia), x + 36 + t.x + 10, m - 12, 122, tema::corpo(), tema::kTextoFraco);
   }
-  // Tudo bem com a conexão: quem aparece é a data.
+  // Visita que ninguém viu vem antes; tudo bem com a conexão: quem aparece é a data.
   bool bem = e.conexao.estado == EstadoConexao::Pronto && !e.conexao.conectando_avisos;
   std::string s = bem ? txt::data(e.hora_ms, e.painel_cfg.fuso_min) : txt::conexao(e);
+  std::string visita = txt::visita_perdida(e);
+  if (!visita.empty()) s = visita;
   int l = e.clima.valido ? 134 : 300;
   auto n = caber(s, l, 44, tema::corpo());
-  texto(p, s, tema::kL - 14 - l, m - n.altura / 2, l, n.fonte, tema::kTextoFraco, LV_TEXT_ALIGN_RIGHT, n.altura);
+  texto(p, s, tema::kL - 14 - l, m - n.altura / 2, l, n.fonte, visita.empty() ? tema::kTextoFraco : tema::kTexto, LV_TEXT_ALIGN_RIGHT, n.altura);
 }
 void pagina_casa(lv_obj_t* p, int parte, int partes) {
   auto& e = est();
@@ -162,7 +168,8 @@ void barra(lv_obj_t* p) {
     }
   bool apaga = deck() < n && deck_apaga(ds[deck()]);
   if (!apaga) botao_icone(p, x, y, li, tema::kAlvo, "apagar_tudo", tema::kEnergia, [] { confirmar_apagar(std::nullopt); }, false, tema::kCartao);
-  botao_icone(p, x + li + e, y, li, tema::kAlvo, "campainha", tema::kSino, [] { ir(T::Toques); }, false, tema::kCartao);
+  lv_obj_t* sino = botao_icone(p, x + li + e, y, li, tema::kAlvo, "campainha", tema::kSino, [] { ir(T::Toques); }, false, tema::kCartao);
+  if (visitas_perdidas()) caixa(sino, li / 2 + 8, 12, 10, 10, tema::d().realce, 5, "visita");
   botao_icone(p, x + 2 * (li + e), y, li, tema::kAlvo, "ajustes", tema::kEngrenagem, [] { ir(T::Ajustes); }, false, tema::kCartao);
 }
 }  // namespace
@@ -185,26 +192,19 @@ std::vector<Pag> paginas() {
   return v;
 }
 int faixa_aviso(lv_obj_t* p, int y) {
-  std::string s = txt::aviso_fixo(est());
-  if (s.empty() && !est().avisos.empty()) s = txt::aviso(est(), est().avisos[0]);
+  auto [s, resolver] = aviso_do_momento();
   if (s.empty()) return 0;
-  lv_obj_t* f = caixa(p, tema::kMargem, y, tema::kL - 2 * tema::kMargem, tema::kAviso, 0x35201F, tema::kRaioMenor, "aviso");
-  simbolo(f, tema::kAtencao, 26, tema::kAviso / 2, tema::kProblema, tema::icone_menor());
-  int l = tema::kL - 2 * tema::kMargem - 60;
-  auto n = caber(s, l, tema::kAviso, tema::apoio());
-  texto(f, s, 50, (tema::kAviso - n.altura) / 2, l, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura);
-  return tema::kAviso;
+  int a = resolver ? tema::kAlvo : tema::kAviso, l = tema::kL - 2 * tema::kMargem - (resolver ? 90 : 60);
+  Visual v;
+  v.fundo = 0x35201F;
+  v.raio = tema::kRaioMenor;
+  lv_obj_t* f = carta(p, resolver ? "aviso_leva" : "aviso", tema::kMargem, y, tema::kL - 2 * tema::kMargem, a, v);
+  simbolo(f, tema::kAtencao, 26, a / 2, tema::kProblema, tema::icone_menor());
+  auto n = caber(s, l, a, tema::apoio());
+  texto(f, s, 50, (a - n.altura) / 2, l, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura);
+  if (resolver) { simbolo(f, tema::kSeta, tema::kL - 2 * tema::kMargem - 22, a / 2, tema::kTextoFraco, tema::icone_menor()); alvo(f, "aviso", std::move(resolver)); }
+  return a;
 }
-void confirmar_apagar(const std::optional<std::string>& c) {
-  int n = (int)apagaveis(est().aparelhos, c).size();
-  if (!n) return avisar("Tudo já está desligado.");
-  perguntar({"Desligar " + txt::aparelhos(n) + "?", "Desligar", "Cancelar", [c] {
-               Intencao i = pedido(Intencao::Tipo::ApagarTudo);
-               i.comodo_id = c;
-               mandar(i);
-             }, nullptr});
-}
-
 void tela_inicio(lv_obj_t* p) {
   auto& ds = est().decks;
   auto ps = paginas();

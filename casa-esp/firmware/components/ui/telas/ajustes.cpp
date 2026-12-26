@@ -17,7 +17,7 @@ void menu(lv_obj_t* l) {
   }, tema::kWifi);
   linha(l, "ajuste/casa", "Aparelhos e cômodos", "", [] { ir(T::Casa); }, tema::kLampada);
   linha(l, "ajuste/campainha", "Campainha", est().campainha.configurada ? "Configurada" : "Não configurada", [] { ir(T::Campainha); }, tema::kSino);
-  linha(l, "ajuste/decks", "Blocos dos decks", "", [] { ir(T::Decks); }, tema::kGrade);
+  linha(l, "ajuste/decks", "O que aparece no Painel", "", [] { ir(T::Decks); }, tema::kGrade);
   auto& c = est().clima;
   linha(l, "ajuste/clima", "Clima", c.busca == BuscaCidade::Escolher ? "Escolha a cidade" : c.configurado ? c.cidade : "Desligado", [] { ir(T::Clima); }, tema::kSol);
   linha(l, "ajuste/painel", "Este painel", est().painel_nome, [] { ir(T::EstePainel); }, tema::kPainel);
@@ -55,8 +55,8 @@ void comodo_cfg(lv_obj_t* l, const std::string& id) {
     paragrafo(l, "Para mostrar a temperatura, é preciso um sensor na conta da Tuya. Não encontrei nenhum.");
   }
   std::string nome = c->nome;
-  linha(l, "apagar_este_comodo", "Apagar este cômodo", "", [id, nome] {
-    perguntar({"Apagar o cômodo " + nome + "? Os aparelhos dele ficam sem cômodo.", "Apagar", "Cancelar", [id] { Intencao i = pedido(I::ApagarComodo); i.comodo_id = id; if (mandar(i)) voltar(); }, nullptr});
+  linha(l, "apagar_este_comodo", "Excluir este cômodo", "", [id, nome] {
+    perguntar({"Excluir o cômodo " + nome + "? Os aparelhos dele ficam sem cômodo.", "Excluir", "Cancelar", [id] { Intencao i = pedido(I::ApagarComodo); i.comodo_id = id; if (mandar(i)) voltar(); }, nullptr});
   }, tema::kXis);
 }
 void novo_comodo(lv_obj_t* l) {
@@ -81,7 +81,7 @@ void organizar(lv_obj_t* l, const std::string& id) {
   }
   bool oc = a->oculto, fo = a->fora_do_apagar_tudo;
   linha_liga(l, "oculto", "Esconder dos cômodos", oc, com([oc](Intencao& i) { i.oculto = !oc; }));
-  linha_liga(l, "fora", "Não incluir em Apagar tudo", fo, com([fo](Intencao& i) { i.fora_do_apagar_tudo = !fo; }));
+  linha_liga(l, "fora", "Não incluir em Desligar tudo", fo, com([fo](Intencao& i) { i.fora_do_apagar_tudo = !fo; }));
   paragrafo(l, "Ícone");
   struct { const char *id, *n; } ics[] = {{"lampada", "Lâmpada"}, {"tomada", "Tomada"}, {"ar", "Ar-condicionado"}, {"outro", "Outro"}};
   for (auto& k : ics) { std::string s = k.id; linha_escolha(l, "icone/" + s, k.n, a->icone == s, com([s](Intencao& i) { i.icone = s; }), icone_de(s)); }
@@ -102,7 +102,7 @@ void campainha(lv_obj_t* l) {
       case FaseAprendizado::Silencio: paragrafo(l, "Espere um pouco sem mexer em nada…", tema::kTexto); break;
       case FaseAprendizado::Aperte: paragrafo(l, "Aperte a campainha agora (" + std::to_string(a.passo) + " de " + std::to_string(a.total) + ").", tema::kTexto); break;
       case FaseAprendizado::NadaChegou:
-        paragrafo(l, "Nenhum aviso chegou. Veja o plano B no guia.", tema::kProblema);
+        paragrafo(l, "Nenhum aviso chegou. Confira se ela avisa no aplicativo da campainha e tente de novo.", tema::kProblema);
         linha(l, "aprender", "Tentar de novo", "", [] { Intencao i = pedido(I::AprenderCampainha); mandar(i); }, tema::kSino);
         break;
       case FaseAprendizado::Escolher:
@@ -133,7 +133,7 @@ void campainha(lv_obj_t* l) {
 }
 void escolher_campainha(lv_obj_t* l) {
   auto por = [&](const std::string& id, const std::string& n) {
-    linha_escolha(l, "campainha/" + id, n, est().campainha.aparelho_id == id, [id] { Intencao i = pedido(I::EscolherCampainha); i.aparelho_id = id; if (mandar(i)) voltar(); }, icone_de("campainha"));
+    linha_escolha(l, "campainha/" + id, n, est().campainha.aparelho_id == id, [id] { ui::escolher_campainha(id); }, icone_de("campainha"));
   };
   for (auto& a : est().aparelhos) por(a.id, a.nome);
 }
@@ -179,8 +179,8 @@ void este_painel(lv_obj_t* l) {
   linha_liga(l, "reduzir", "Reduzir animações", r, com([r](Intencao& i) { i.reduzir_animacoes = !r; }));
   linha_liga(l, "simples", "Transições simples", t, com([t](Intencao& i) { i.transicoes_simples = !t; }));
   if (e.papel == Papel::Sozinho) linha_liga(l, "pede_foto", "Este painel busca a foto", pf, com([pf](Intencao& i) { i.pede_foto = !pf; }));
-  linha(l, "apagar_config", "Apagar configuração", "Wi-Fi, chave e cômodos deste painel", [] {
-    perguntar({"Apagar tudo deste painel? Ele volta ao começo. Depois, cancele a chave também na página da Tuya.", "Apagar", "Cancelar", [] { simples(I::ApagarConfiguracao); }, nullptr});
+  linha(l, "apagar_config", "Restaurar painel", "Apaga Wi-Fi, chave e cômodos dele", [] {
+    perguntar({"Restaurar este painel? Wi-Fi, chave e cômodos são apagados e ele volta ao começo. Depois, cancele a chave também na página da Tuya.", "Restaurar", "Cancelar", [] { simples(I::ApagarConfiguracao); }, nullptr});
   }, tema::kAtencao);
 }
 
@@ -194,7 +194,7 @@ void outros(lv_obj_t* l) {
   if (e.codigo_pareamento) {
     std::string c = *e.codigo_pareamento, s;
     for (size_t i = 0; i < c.size(); ++i) { if (i && i % 4 == 0) s += "-"; s += c[i]; }
-    paragrafo(l, "Digite este código no outro painel:", tema::kTexto);
+    paragrafo(l, "No celular, na página de configuração do outro painel, digite este código:", tema::kTexto);
     int& y = fluxo(l);
     lv_obj_t* o = caixa(l, tema::kMargem, y, tema::kL - 2 * tema::kMargem, 72, tema::kCartao, tema::kRaioMenor + 2, "codigo");
     texto(o, s, 0, 21, tema::kL - 2 * tema::kMargem, tema::nome(), tema::d().realce, LV_TEXT_ALIGN_CENTER);
@@ -261,7 +261,7 @@ std::string nome_bloco(const Bloco& b) {
     case TipoBloco::Clima: return "Clima";
     case TipoBloco::Conexao: return "Conexão";
     case TipoBloco::UltimaVisita: return "Última visita";
-    case TipoBloco::ApagarTudo: return "Apagar tudo";
+    case TipoBloco::ApagarTudo: return "Desligar tudo";
     case TipoBloco::Aparelho: break;
   }
   const Aparelho* a = achar_aparelho(est().aparelhos, b.aparelho_id);
@@ -322,7 +322,7 @@ void tela_ajustes(lv_obj_t* p, const Lugar& g) {
     case T::OutrosPaineis: t = "Outros painéis"; break;
     case T::Diagnostico: t = "Diagnóstico"; break;
     case T::Clima: t = "Clima"; break;
-    case T::Decks: t = "Blocos dos decks"; break;
+    case T::Decks: t = "O que aparece no Painel"; break;
     case T::EscolherBloco: t = "O que fica aqui"; break;
     default: t = "Ajustes"; break;
   }

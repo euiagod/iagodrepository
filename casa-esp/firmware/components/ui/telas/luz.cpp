@@ -16,22 +16,6 @@ int numero(const Controle& c, int falta) {
 std::string em_cor(int h, int s, int v) { return std::to_string(h) + "," + std::to_string(s) + "," + std::to_string(v); }
 const char* nome_tom(int pct) { return pct < 34 ? "Quente" : pct < 67 ? "Neutro" : "Frio"; }
 std::string falha(const Controle& c) { return c.fase == FaseComando::Falhou ? "Não deu certo" : c.fase == FaseComando::SemConfirmacao ? "Sem confirmação" : ""; }
-// Mexer na luz apagada acende: é o que se espera de um dimmer.
-void acender(const std::string& aid) {
-  const Aparelho* a = achar_aparelho(est().aparelhos, aid);
-  auto l = a ? luz(*a) : Luz{};
-  if (!l.liga) return;
-  auto& v = l.liga->desejado ? l.liga->desejado : l.liga->confirmado;
-  auto* b = v ? std::get_if<bool>(&*v) : nullptr;
-  if (b && !*b) definir(aid, l.liga->codigo, Valor(true));
-}
-bool mudar(const std::string& aid, const std::string& cod, Valor v) {
-  const Aparelho* a = achar_aparelho(est().aparelhos, aid);
-  if (!a || !a->online) { avisar(txt::erro(Erro::AparelhoSemSinal)); return false; }
-  if (!definir(aid, cod, std::move(v))) return false;
-  acender(aid);
-  return true;
-}
 }  // namespace
 
 bool tela_luz(lv_obj_t* p, const Aparelho& a) {
@@ -70,7 +54,7 @@ bool tela_luz(lv_obj_t* p, const Aparelho& a) {
     v.erro = a.online && ciclo(*u.l.liga) == Ciclo::Falhou;
     lv_obj_t* o = carta(p, id, tema::kL - tema::kMargem - pl, 2, pl, tema::kAlvo, v);
     simbolo(o, a.online ? tema::kEnergia : tema::kSemWifi, 28, 28, a.online ? tema::kTexto : tema::kProblema, tema::icone_menor(), d.sobre);
-    std::string s = txt::estado(a, u.l.liga);
+    std::string s = txt::estado(a, u.l.liga, true);
     auto n = caber(s, pl - 62, tema::kAlvo - 6, tema::apoio());
     texto(o, s, 54, (tema::kAlvo - n.altura) / 2, pl - 62, n.fonte, a.online && !v.erro ? tema::kTexto : tema::kProblema, LV_TEXT_ALIGN_LEFT, n.altura, d.sobre);
     alvo(o, id, [aid, cod] {
