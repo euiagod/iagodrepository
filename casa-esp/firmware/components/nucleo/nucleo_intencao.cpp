@@ -319,9 +319,13 @@ void Nucleo::Interno::fechar_portal(bool certo) {
   if (!portal) return;
   bool restaurar = portal->mexeu && !certo;
   if (restaurar) {
-    p.cofre.gravar("wifi_ssid", portal->ssid0);
-    p.cofre.gravar("wifi_senha", portal->senha0);
-    p.cofre.gravar("chave", portal->chave0);
+    desfazer_teste();  // sem cópia não havia configuração anterior: apaga a que não funcionou
+    if (portal->ssid0.empty()) for (auto k : {"wifi_ssid", "wifi_senha", "chave"}) guardar(k, "");
+    if (portal->era_secundario) {
+      JsonDocument q;
+      deserializeJson(q, cofre("pares"));
+      pn.voltar(q.as<JsonObjectConst>(), Papel::Secundario);
+    }
   }
   if (certo) cidade_pedida = portal->cidade;
   portal.reset();
@@ -354,20 +358,35 @@ void Nucleo::Interno::ao_portal(const DadosPortal& d) {
     }
   }
   if (!portal->mexeu) {
-    portal->ssid0 = cofre("wifi_ssid");
-    portal->senha0 = cofre("wifi_senha");
-    portal->chave0 = cofre("chave");
-    portal->mexeu = true;
+    auto vale = [&](const char* k) { auto x = a_gravar.find(k); return x == a_gravar.end() ? cofre(k) : x->second; };
+    portal->ssid0 = vale("wifi_ssid");
+    portal->senha0 = vale("wifi_senha");
+    portal->chave0 = vale("chave");
   }
   std::string ssid = d.ssid.empty() ? portal->ssid0 : d.ssid, senha = d.ssid.empty() ? portal->senha0 : d.senha;
   if (ssid.empty()) { portal->u.passo = PassoPortal::SenhaWifiErrada; return; }
-  if (std::string n = limpar_nome(d.nome, 30); !n.empty()) { nome = n; salvar_painel(); }
-  p.cofre.gravar("wifi_ssid", ssid);
-  p.cofre.gravar("wifi_senha", senha);
-  if (codigo.empty()) {
-    if (!d.chave.empty() && pn.papel() == Papel::Secundario) { pn.papel(Papel::Sozinho); salvar_painel(); salvar_pares(); }
-    p.cofre.gravar("chave", chave);
+  // Primeiro uma cópia do que funciona; ela só sai quando os dados novos derem certo.
+  std::string copia;
+  if (!portal->ssid0.empty()) {
+    JsonDocument c;
+    c["ssid"] = portal->ssid0;
+    c["senha"] = portal->senha0;
+    c["chave"] = portal->chave0;
+    serializeJson(c, copia);
   }
+  if (!p.cofre.gravar("volta", copia)) { portal->u.passo = PassoPortal::NaoSalvou; return; }
+  if (!p.cofre.gravar("wifi_ssid", ssid) || !p.cofre.gravar("wifi_senha", senha) || (codigo.empty() && !p.cofre.gravar("chave", chave))) {
+    portal->u.passo = PassoPortal::NaoSalvou;
+    if (copia.empty()) for (auto k : {"wifi_ssid", "wifi_senha", "chave"}) guardar(k, "");
+    else desfazer_teste();
+    return;
+  }
+  for (auto k : {"wifi_ssid", "wifi_senha"}) a_gravar.erase(k);
+  if (codigo.empty()) a_gravar.erase("chave");
+  portal->mexeu = true;
+  if (std::string n = limpar_nome(d.nome, 30); !n.empty()) { nome = n; salvar_painel(); }
+  // O papel só vai para o cofre quando a chave nova funcionar.
+  if (codigo.empty() && !d.chave.empty() && pn.papel() == Papel::Secundario) { portal->era_secundario = true; pn.papel(Papel::Sozinho); }
   portal->codigo = codigo;
   portal->cidade = d.cidade;
   portal->com_codigo = !codigo.empty();
@@ -413,6 +432,8 @@ void Nucleo::Interno::passo_portal() {
       EstadoConexao e = con.estado();
       if (con.validado()) {
         u.passo = PassoPortal::Pronto;
+        guardar("volta", "");
+        if (portal->era_secundario) salvar_pares();
         u.encontrados = (int)aparelhos.size();
         portal->fechar_em = t + kPortalPronto;
         sujo = true;

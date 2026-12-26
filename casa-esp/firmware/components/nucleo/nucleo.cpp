@@ -74,7 +74,8 @@ Nucleo::Interno::Interno(Portas portas)
               portal->u.passo = certo ? PassoPortal::Pronto : PassoPortal::CodigoRecusado;
               if (certo) {
                 portal->fechar_em = agora() + kPortalPronto;
-                p.cofre.gravar("chave", "");  // secundário não guarda a chave
+                guardar("chave", "");  // secundário não guarda a chave
+                guardar("volta", "");
                 aparelhos.clear();
                 comodos.clear();
               }
@@ -85,7 +86,7 @@ Nucleo::Interno::Interno(Portas portas)
           },
           [this](bool a) { assumir(a); },
           [this] {
-            p.cofre.gravar("chave", "");
+            guardar("chave", "");
             aparelhos.clear();
             comodos.clear();
             tem_espelho = false;
@@ -101,7 +102,7 @@ Nucleo::Interno::Interno(Portas portas)
           },
           [this](JsonObjectConst d) {
             bool ativa = d["ativa"] | false;
-            p.cofre.gravar("chave", ativa ? (d["segredo"] | "") : "");
+            guardar("chave", ativa ? (d["segredo"] | "") : "");
             if (!ativa) return;
             auto aps = aparelhos;
             ler_campainha(d["campainha"]);
@@ -527,6 +528,7 @@ void Nucleo::Interno::passo() {
   pn.passo();
   lan_passo();
   passo_portal();
+  passo_guardar();
   passo_clima();
   ajustar_brilho();
   if (e == EstadoConexao::ChaveInvalida && cmd.algum()) cmd.esquecer(std::string(kTuya) + ":");

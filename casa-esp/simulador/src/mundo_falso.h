@@ -36,6 +36,7 @@ class PainelFalso : casa::IRelogio, casa::IAleatorio, casa::ISom, casa::ICofre, 
   int brilho = -1, sons = 0, paradas = 0, ultimo_volume = 0;
   bool tocando = false;
   std::map<std::string, std::string> cofre;
+  std::function<bool(const std::string& nome)> cofre_recusa;  // true = a gravação falha e fica o valor antigo
   struct Quadro { std::string de, para, texto; };
   std::deque<Quadro> lan_saida;
   std::vector<std::string> lan_historico;  // tudo que passou, para procurar segredos
@@ -54,7 +55,7 @@ class PainelFalso : casa::IRelogio, casa::IAleatorio, casa::ISom, casa::ICofre, 
   void campainha(int v) override { ++sons; ultimo_volume = v; tocando = true; }
   void parar() override { ++paradas; tocando = false; }
   std::optional<std::string> ler(const char* k) override { auto i = cofre.find(k); return i == cofre.end() ? std::nullopt : std::optional<std::string>(i->second); }
-  bool gravar(const char* k, const std::string& v) override { cofre[k] = v; return true; }
+  bool gravar(const char* k, const std::string& v) override { if (cofre_recusa && cofre_recusa(k)) return false; cofre[k] = v; return true; }
   void apagar_tudo() override { cofre.clear(); }
   void enviar(const std::string& para, const std::string& q) override {
     if (q.size() > kLanMax) { ++lan_grandes; return; }  // a porta de verdade derruba a ligação

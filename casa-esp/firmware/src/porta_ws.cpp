@@ -1,18 +1,20 @@
 // Avisos em tempo real da Tuya. Autorização SEM "Bearer" (02 §6.2).
 // Abrir e fechar podem demorar: ficam numa tarefa própria.
 #include <atomic>
+#include <mutex>
 #include "esp_crt_bundle.h"
 #include "esp_log.h"
 #include "esp_websocket_client.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/queue.h"
 #include "freertos/task.h"
 #include "portas_esp.h"
 #include "tempos.h"
 
 namespace {
-struct Ordem { std::string* url; uint32_t serie; };  // url nula = fechar
-QueueHandle_t s_ordens;
+struct Ordem { std::string url; uint32_t serie = 0; bool ha = false; };  // url vazia = fechar
+std::mutex s_m;
+Ordem s_ordem;  // só a última vale: abrir ou fechar de novo substitui o que esperava
+TaskHandle_t s_tarefa;
 casa::ICofre* s_cofre;
 std::atomic<uint32_t> s_serie{0};
 struct Conexao {
@@ -62,17 +64,18 @@ void evento(void*, esp_event_base_t, int32_t id, void* dados) {
 
 void tarefa(void*) {
   for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     Ordem o;
-    xQueueReceive(s_ordens, &o, portMAX_DELAY);
+    { std::lock_guard<std::mutex> g(s_m); std::swap(o, s_ordem); }
+    if (!o.ha) continue;  // já atendida na volta anterior
     if (s.c) {
       s.avisou = true;  // nós é que fechamos
       esp_websocket_client_stop(s.c);
       esp_websocket_client_destroy(s.c);
       s.c = nullptr;
     }
-    if (!o.url) continue;
-    std::string url = std::move(*o.url), cab = "Authorization: " + s_cofre->ler("chave").value_or("") + "\r\n";
-    delete o.url;
+    if (o.url.empty()) continue;
+    std::string url = std::move(o.url), cab = "Authorization: " + s_cofre->ler("chave").value_or("") + "\r\n";
     if (o.serie != s_serie) continue;
     s.serie = o.serie;
     s.texto.clear();
@@ -95,16 +98,15 @@ void tarefa(void*) {
     if (esp_websocket_client_start(s.c) != ESP_OK) fechou(0);
   }
 }
-void mandar(std::string* url) {
-  Ordem o{url, ++s_serie};
-  if (xQueueSend(s_ordens, &o, 0) != pdTRUE) delete url;
+void mandar(const std::string& url) {
+  { std::lock_guard<std::mutex> g(s_m); s_ordem = {url, ++s_serie, true}; }
+  xTaskNotifyGive(s_tarefa);
 }
 }  // namespace
 
 void WsEsp::iniciar(casa::ICofre* c) {
   s_cofre = c;
-  s_ordens = xQueueCreate(6, sizeof(Ordem));
-  xTaskCreatePinnedToCore(tarefa, "ws_ordens", 5120, nullptr, 4, nullptr, 0);
+  xTaskCreatePinnedToCore(tarefa, "ws_ordens", 5120, nullptr, 4, &s_tarefa, 0);
 }
-void WsEsp::abrir(const std::string& url) { mandar(new std::string(url)); }
-void WsEsp::fechar() { mandar(nullptr); }
+void WsEsp::abrir(const std::string& url) { mandar(url); }
+void WsEsp::fechar() { mandar(""); }

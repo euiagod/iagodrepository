@@ -83,6 +83,7 @@ struct Nucleo::Interno : IDestinoFonte {
     Ms ate = 0, testando_em = 0, fechar_em = 0;
     bool mexeu = false, com_codigo = false, wifi_ok = false;
     std::string ssid0, senha0, chave0;  // o que valia antes
+    bool era_secundario = false;
     std::string codigo, cidade;
   };
   std::optional<Portal> portal;
@@ -161,6 +162,11 @@ struct Nucleo::Interno : IDestinoFonte {
   void por_casa(JsonObject) const;
   void ler_casa(JsonObjectConst);
   std::string cofre(const char* k) { return p.cofre.ler(k).value_or(""); }
+  std::map<std::string, std::string> a_gravar;  // o que a memória recusou; no cofre segue o valor anterior
+  Ms regravar_em = 0;
+  bool guardar(const char* k, const std::string& v);  // false = não coube: avisa na tela e tenta de novo
+  void passo_guardar();
+  void desfazer_teste();  // faltou luz com o portal testando dados novos
 
   // --- nucleo_lan.cpp ---
   void lan_estado(const std::string* so_para);

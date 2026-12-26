@@ -240,3 +240,90 @@ TEST_CASE("V16: sem hora certa nada vai para a Tuya nos primeiros 30 s") {
   c.hora_conhecida = true; c.avancar(3000);
   CHECK(c.nuvem.cont.lista >= 1);
 }
+
+namespace {
+bool ha_aviso(Casa& c, TipoAviso a) { return std::any_of(c.e().avisos.begin(), c.e().avisos.end(), [&](auto& x) { return x.tipo == a; }); }
+void reenviar(Casa& c, const char* ssid = "Outra rede") { c.n().ao_portal({ssid, "senhanova1", "sk-AZoutrachave00", "", "", ""}); }
+}  // namespace
+TEST_CASE("V17: Wi-Fi ou chave que nao coube na memoria: vale o anterior e a tela diz") {
+  std::string falha;
+  SUBCASE("rede") { falha = "wifi_ssid"; }
+  SUBCASE("senha") { falha = "wifi_senha"; }
+  SUBCASE("chave") { falha = "chave"; }
+  SUBCASE("tudo") { falha = "*"; }
+  Casa c; REQUIRE(c.pronto());
+  c.mandar(R"({"v":1,"tipo":"abrir_portal"})");
+  int nao = 1;  // a memória recusa só o valor novo; devolver o antigo não precisa de espaço
+  c.cofre_recusa = [&](const std::string& k) { return falha == "*" || (k == falha && nao-- > 0); };
+  reenviar(c); c.avancar(500);
+  REQUIRE(c.e().portal);
+  CHECK(c.e().portal->passo == PassoPortal::NaoSalvou);
+  auto intacto = [&] { CHECK(c.cofre["wifi_ssid"] == "Casa falsa"); CHECK(c.cofre["wifi_senha"] == kSenhaFalsa); CHECK(c.cofre["chave"] == kChaveFalsa); };
+  intacto();
+  CHECK(c.e().conexao.estado == EstadoConexao::Pronto);  // continuou no ar com o que valia
+  c.mandar(R"({"v":1,"tipo":"fechar_portal"})"); c.avancar(1000); intacto();
+  c.reiniciar(); CHECK(c.pronto());
+}
+TEST_CASE("V18: configuracao que nao coube: avisa, tenta de novo e o valor antigo fica") {
+  Casa c; REQUIRE(c.pronto());
+  std::string chave_cofre, intencao;
+  SUBCASE("painel") { chave_cofre = "painel"; intencao = R"({"v":1,"tipo":"configurar_painel","brilho":33})"; }
+  SUBCASE("comodos") { chave_cofre = "casa"; intencao = R"({"v":1,"tipo":"criar_comodo","nome":"Varanda"})"; }
+  SUBCASE("campainha") { chave_cofre = "campainha"; intencao = R"({"v":1,"tipo":"permitir_foto","permitir":false})"; }
+  std::string antes = c.cofre[chave_cofre];
+  c.cofre_recusa = [&](const std::string& k) { return k == chave_cofre; };
+  c.mandar(intencao); c.avancar(300);
+  CHECK(c.cofre[chave_cofre] == antes);
+  CHECK(ha_aviso(c, TipoAviso::NaoSalvou));
+  c.avancar(120000); CHECK(ha_aviso(c, TipoAviso::NaoSalvou));
+  c.cofre_recusa = nullptr;
+  CHECK(c.ate([&] { return !ha_aviso(c, TipoAviso::NaoSalvou); }, 61000) >= 0);  // sozinho
+  CHECK(c.cofre[chave_cofre] != antes);
+}
+TEST_CASE("V19: chave que nao saiu da memoria ao virar secundario sai depois") {
+  OpcoesPainel ob; ob.id = "p2"; ob.semente = 9;
+  Casa a, b(ob);
+  auto anda = [&](Ms q) { for (Ms i = 0; i < q; i += 20) { a.passo(20); b.passo(20); PainelFalso::trocar({&a, &b}); } };
+  anda(60000);
+  a.mandar(R"({"v":1,"tipo":"mostrar_codigo_pareamento"})"); anda(100);
+  b.mandar(R"({"v":1,"tipo":"abrir_portal"})");
+  b.cofre_recusa = [](const std::string& k) { return k == "chave"; };
+  b.n().ao_portal({"Casa falsa", kSenhaFalsa, "", *a.e().codigo_pareamento, "", ""}); anda(20000);
+  CHECK(ha_aviso(b, TipoAviso::NaoSalvou));
+  b.cofre_recusa = nullptr; anda(61000);
+  CHECK(b.cofre["chave"].empty());
+  CHECK_FALSE(ha_aviso(b, TipoAviso::NaoSalvou));
+}
+TEST_CASE("V20: faltou luz com o portal testando: volta a configuracao que funcionava") {
+  Casa c; REQUIRE(c.pronto());
+  c.mandar(R"({"v":1,"tipo":"abrir_portal"})");
+  SUBCASE("dados novos errados") {
+    c.senha_wifi_errada = true; reenviar(c); c.avancar(2000);
+    c.senha_wifi_errada = false; c.reiniciar();
+    CHECK(c.cofre["wifi_ssid"] == "Casa falsa"); CHECK(c.cofre["chave"] == kChaveFalsa);
+    CHECK(c.pronto());
+  }
+  SUBCASE("dados novos certos ficam") {
+    c.n().ao_portal({"Rede nova", kSenhaFalsa, kChaveFalsa, "", "", ""});
+    REQUIRE(c.ate([&] { return c.e().portal && c.e().portal->passo == PassoPortal::Pronto; }, 60000) >= 0);
+    c.reiniciar(); CHECK(c.cofre["wifi_ssid"] == "Rede nova");
+    for (auto& [k, v] : c.cofre) if (k == "volta") CHECK(v.empty());  // sem cópia da chave sobrando
+  }
+}
+TEST_CASE("V21: segundo painel que tenta uma chave ruim e desiste continua pareado") {
+  OpcoesPainel ob; ob.id = "p2"; ob.papel = "secundario"; ob.semente = 9;
+  OpcoesPainel oa; oa.papel = "principal";
+  Casa a(oa), b(ob);
+  auto anda = [&](Ms q) { for (Ms i = 0; i < q; i += 20) { a.passo(20); b.passo(20); PainelFalso::trocar({&a, &b}); } };
+  anda(60000);
+  REQUIRE(b.e().conexao.estado == EstadoConexao::Pronto);
+  b.nuvem.aceita_chave = [](const std::string&) { return false; };
+  b.mandar(R"({"v":1,"tipo":"abrir_portal"})");
+  reenviar(b, "Casa falsa"); b.senha_wifi_errada = false; anda(20000);
+  SUBCASE("cancela") { b.mandar(R"({"v":1,"tipo":"fechar_portal"})"); }
+  SUBCASE("falta luz") { b.reiniciar(); }
+  anda(60000);
+  CHECK(b.e().papel == Papel::Secundario);
+  CHECK(b.cofre["chave"].empty());
+  CHECK(b.e().conexao.estado == EstadoConexao::Pronto);
+}

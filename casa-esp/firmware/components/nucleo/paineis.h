@@ -35,6 +35,7 @@ class Paineis {
   void guardar(JsonObject) const;
   Papel papel() const { return papel_; }
   void papel(Papel p);
+  void voltar(JsonObjectConst pares, Papel p) { papel(p); carregar(pares); ajustar_transporte(); }  // desfaz uma troca de papel
   void ao_rede(bool conectada);
   void ao_lan(const std::string& endereco, const std::string& quadro);
   void passo();

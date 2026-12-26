@@ -90,6 +90,7 @@ std::string aviso(const EstadoUi& e, const Aviso& a) {
       int f = e.painel_cfg.fuso_min;
       return "Fiquei sem conexão das " + hora(a.de_ms, f) + " às " + hora(a.ate_ms, f) + ". Toques nesse período podem não ter aparecido.";
     }
+    case TipoAviso::NaoSalvou: return "Não consegui guardar uma mudança. Ela some se o painel desligar.";
     case TipoAviso::GrupoParcial: return "Desliguei " + std::to_string(a.ok) + " de " + std::to_string(a.total) + ". Confira os que faltam.";
   }
   return "";
@@ -135,6 +136,7 @@ std::string portal(const EstadoUi& e) {
     case PassoPortal::RegiaoDesconhecida: return "Não reconheço a região desta chave.";
     case PassoPortal::SemInternet: return "Conectei no Wi-Fi, mas não consegui terminar. Confira a internet e tente de novo.";
     case PassoPortal::CodigoRecusado: return "Código recusado ou vencido. Peça outro no painel principal.";
+    case PassoPortal::NaoSalvou: return "Não consegui guardar os dados novos, e nada mudou. Tente de novo.";
     case PassoPortal::Pronto: return "Tudo certo! Encontrei " + aparelhos(e.portal->encontrados) + ".";
     default: return "";
   }

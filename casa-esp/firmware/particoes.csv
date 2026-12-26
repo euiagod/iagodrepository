@@ -1,7 +1,8 @@
-# nome,   tipo, subtipo, inicio,   tamanho
-nvs,      data, nvs,     0x9000,   0x10000
+# nome,   tipo, subtipo, inicio,   tamanho    (placa de 16 MB; sempre em ordem de início)
 otadata,  data, ota,     0x19000,  0x2000
 phy_init, data, phy,     0x1b000,  0x1000
 app0,     app,  ota_0,   0x20000,  0x400000
 app1,     app,  ota_1,   0x420000, 0x400000
-dados,    data, spiffs,  0x820000, 0x7e0000
+# Chave, Wi-Fi, cômodos e modelos: 256 KB, com folga para mais de 30 aparelhos.
+nvs,      data, nvs,     0x820000, 0x40000
+dados,    data, spiffs,  0x860000, 0x7a0000

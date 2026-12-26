@@ -136,6 +136,7 @@ bool PainelFalso::cenario(JsonObjectConst c) {
     n_->ao_portal(d);
     return true;
   }
+  if (x == "cofre") { if (c["cheio"] | true) cofre_recusa = [](const std::string&) { return true; }; else cofre_recusa = nullptr; return true; }
   if (x == "avancar") { avancar(c["ms"] | 0); return true; }
   return nuvem.cenario(c);
 }

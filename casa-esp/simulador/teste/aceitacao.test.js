@@ -55,6 +55,8 @@ test('T42 T44: campainha, foto, repouso, chave e configuração', async () => {
   for (const [r, t] of [['senha_wifi_errada', 'Senha do Wi-Fi incorreta.'], ['chave_recusada', 'A Tuya não aceitou esta chave.'], ['regiao_desconhecida', 'Não reconheço a região desta chave.']]) {
     n.cenario({ tipo: 'portal_enviar', resultado: r }); assert.ok(n.tem('Testando') || n.tem(t)); n.avancar(15000); assert.ok(n.tem(t), r + ': ' + n.textos); conferir(n, 'portal ' + r);
   }
+  n.cenario({ tipo: 'cofre', cheio: true }); n.cenario({ tipo: 'portal_enviar', resultado: 'ok' });
+  assert.ok(n.tem('Não consegui guardar')); conferir(n, 'portal sem memória'); n.cenario({ tipo: 'cofre', cheio: false });
   n.cenario({ tipo: 'portal_enviar', resultado: 'ok' }); let viu = false;
   for (let k = 0; k < 200 && !viu; k++) { n.avancar(100); viu = n.tem('Tudo certo! Encontrei 8 aparelhos.'); if (viu) conferir(n, 'portal pronto'); }
   assert.ok(viu); n.avancar(8000); assert.equal(n.tela.tela, 'inicio');
@@ -69,6 +71,9 @@ test('T44: avisos de conexão e estados do cartão', async () => {
   m.cenario({ tipo: 'comando', comportamento: 'erro' }); m.tocar('aparelho/tuya:falso-luz-2/switch_led'); m.avancar(3000); assert.match(cartao(), /Não deu certo/); conferir(m, 'falhou'); m.avancar(6000);
   m.cenario({ tipo: 'comando', comportamento: 'aceita_mas_nao_executa' }); m.tocar('aparelho/tuya:falso-luz-2/switch_led'); m.avancar(8000); assert.match(cartao(), /Não consegui confirmar/); conferir(m, 'sem confirmação', true);
   m.cenario({ tipo: 'comando', comportamento: 'normal' });
+  m.tocar('voltar'); m.cenario({ tipo: 'cofre', cheio: true }); m.c.p[0].intencao({ v: 1, tipo: 'criar_comodo', nome: 'Porão' }); m.avancar(300);
+  assert.ok(m.tem('Não consegui guardar uma mudança. Ela some se o painel desligar.')); conferir(m, 'sem memória'); m.cenario({ tipo: 'cofre', cheio: false }); m.avancar(61000);
+  assert.ok(!m.tem('Não consegui guardar')); m.tocar('comodo/c1');
   m.cenario({ tipo: 'aparelho', aparelho_id: 'falso-luz-2', online: false }); assert.match(cartao(), /Sem sinal/);
   m.cenario({ tipo: 'rede', internet: false }); m.avancar(50000); assert.ok(m.tem('Sem internet. Os botões não vão funcionar.')); conferir(m, 'sem internet');
   m.tocar('aparelho/tuya:falso-luz-1/switch_led'); assert.equal(m.tela.aviso, 'Sem conexão. Nada foi enviado.');

@@ -38,7 +38,7 @@ struct AprendizadoUi {
   FaseAprendizado fase = FaseAprendizado::Silencio;
   std::vector<Candidato> candidatos;
 };
-enum class PassoPortal { Esperando, Testando, SenhaWifiErrada, ChaveRecusada, RegiaoDesconhecida, SemInternet, CodigoRecusado, Pronto };
+enum class PassoPortal { Esperando, Testando, SenhaWifiErrada, ChaveRecusada, RegiaoDesconhecida, SemInternet, CodigoRecusado, NaoSalvou, Pronto };
 struct PortalUi {
   PassoPortal passo = PassoPortal::Esperando;
   std::string rede, senha;  // temporárias, da rede do próprio painel
@@ -65,7 +65,7 @@ struct PainelCfg {
 };
 enum class TipoAviso {
   SemWifi, SemInternet, SemPrincipal, Limitado, SemTempoReal,
-  CampainhaNaoConfigurada, CampainhaSemSinal, FicouSemConexao, GrupoParcial
+  CampainhaNaoConfigurada, CampainhaSemSinal, FicouSemConexao, GrupoParcial, NaoSalvou
 };
 struct Aviso {
   TipoAviso tipo;

@@ -39,6 +39,7 @@ constexpr Ms kFotoLimiteTotal = 45000;
 constexpr Ms kFotoBaixarLimite = 10000;
 constexpr uint32_t kFotoMaxBytes = 512 * 1024;  // [S]
 constexpr Ms kPortalLimite = 10 * 60 * 1000;
+constexpr Ms kRegravar = 60000;                 // [S] a memória recusou uma mudança: nova tentativa
 constexpr Ms kPortalPronto = 4000;
 constexpr Ms kAvisoFicouSem = 10 * 60 * 1000;   // [S]
 constexpr Ms kFicouSemMin = 10000;              // [S]

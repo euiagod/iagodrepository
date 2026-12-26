@@ -114,6 +114,7 @@ void Nucleo::Interno::montar() {
   v.clear();
   auto por = [&](TipoAviso x) -> Aviso& { Aviso a{}; a.tipo = x; v.push_back(a); return v.back(); };
   if (local == EstadoConexao::SemWifi) por(TipoAviso::SemWifi);
+  if (!a_gravar.empty()) por(TipoAviso::NaoSalvou);  // a mudança se perde se faltar luz
   if (sem_principal) por(TipoAviso::SemPrincipal).nome = pn.nome_principal();
   if (espelho) {
     if (pn.com_servidor() && local == EstadoConexao::Pronto) v.insert(v.end(), avisos_remotos.begin(), avisos_remotos.end());

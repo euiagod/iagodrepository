@@ -5,10 +5,12 @@
 #include <deque>
 #include <map>
 #include <mutex>
+#include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_websocket_client.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/idf_additions.h"
 #include "freertos/task.h"
 #include "mdns.h"
 #include "portas_esp.h"
@@ -39,8 +41,10 @@ void chegou(const std::string& de, std::string t) {
 }
 
 // ---- servidor ----
+std::map<int, std::string> s_partes;  // mensagens que chegam em pedaços; só a tarefa do servidor mexe
 esp_err_t ws(httpd_req_t* r) {
-  if (r->method == HTTP_GET) return ESP_OK;  // aperto de mão
+  int fd = httpd_req_to_sockfd(r);
+  if (r->method == HTTP_GET) { s_partes.erase(fd); return ESP_OK; }  // aperto de mão
   httpd_ws_frame_t f = {};
   esp_err_t e = httpd_ws_recv_frame(r, &f, 0);
   if (e != ESP_OK) return e;
@@ -48,7 +52,18 @@ esp_err_t ws(httpd_req_t* r) {
   std::string t(f.len, '\0');
   f.payload = (uint8_t*)t.data();
   if (f.len && (e = httpd_ws_recv_frame(r, &f, f.len)) != ESP_OK) return e;
-  if (f.type == HTTPD_WS_TYPE_TEXT && !t.empty()) chegou("#" + std::to_string(httpd_req_to_sockfd(r)), std::move(t));
+  if (f.type != HTTPD_WS_TYPE_TEXT && f.type != HTTPD_WS_TYPE_CONTINUE) return ESP_OK;
+  if (f.type == HTTPD_WS_TYPE_TEXT) s_partes.erase(fd);
+  else if (!s_partes.count(fd)) return ESP_OK;  // continuação de algo que não é texto
+  if (!f.final || f.type == HTTPD_WS_TYPE_CONTINUE) {
+    std::string& x = s_partes[fd];
+    if (x.size() + t.size() > kMax) { s_partes.erase(fd); return ESP_FAIL; }
+    x += t;
+    if (!f.final) return ESP_OK;
+    t = std::move(x);
+    s_partes.erase(fd);
+  }
+  if (!t.empty()) chegou("#" + std::to_string(fd), std::move(t));
   return ESP_OK;
 }
 void ajustar_servidor() {
@@ -70,6 +85,8 @@ void ajustar_servidor() {
   h.lru_purge_enable = true;
   h.stack_size = 5120;
   h.keep_alive_enable = true;
+  h.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;  // esta tarefa não lê nem grava a flash
+  s_partes.clear();
   httpd_handle_t n = nullptr;
   if (httpd_start(&n, &h) != ESP_OK) { ESP_LOGE(TAG, "servidor não subiu"); return; }
   httpd_uri_t u = {};
@@ -198,8 +215,9 @@ void LanEsp::iniciar() {
   char h[24];
   snprintf(h, sizeof h, "painel-%06lx", (unsigned long)(r & 0xFFFFFF));
   if (mdns_init() == ESP_OK) mdns_hostname_set(h);
-  xTaskCreatePinnedToCore(tarefa_lan, "lan", 5120, nullptr, 3, &s_lan, 0);
-  xTaskCreatePinnedToCore(tarefa_envio, "lan_envio", 4096, nullptr, 4, &s_envio, 0);
+  // Pilhas na PSRAM: só pode quem nunca lê nem grava a flash (cofre incluído).
+  xTaskCreatePinnedToCoreWithCaps(tarefa_lan, "lan", 5120, nullptr, 3, &s_lan, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  xTaskCreatePinnedToCoreWithCaps(tarefa_envio, "lan_envio", 4096, nullptr, 4, &s_envio, 0, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 void LanEsp::enviar(const std::string& para, const std::string& q) {
   if (para.empty()) return;

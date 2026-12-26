@@ -70,11 +70,13 @@ void descarregar(lv_display_t* d, const lv_area_t* a, uint8_t*) {
     xSemaphoreTake(s_te, 0);
     xSemaphoreTake(s_te, pdMS_TO_TICKS(20));
   }
+  static int vez = 0;
   for (int i = 0; i * kFaixa < ate; ++i) {
     xSemaphoreTake(s_livre, portMAX_DELAY);
-    uint16_t* f = s_faixa[i & 1];
+    uint16_t* f = s_faixa[vez];  // os envios terminam em ordem: a livre é sempre a mais antiga
     girar(s_quadro, i * kFaixa, f);
-    if (esp_lcd_panel_draw_bitmap(s_painel, 0, i * kFaixa, kNL, (i + 1) * kFaixa, f) != ESP_OK) xSemaphoreGive(s_livre);
+    if (esp_lcd_panel_draw_bitmap(s_painel, 0, i * kFaixa, kNL, (i + 1) * kFaixa, f) == ESP_OK) vez ^= 1;
+    else xSemaphoreGive(s_livre);
   }
   medidor::enviado((uint32_t)(esp_timer_get_time() - t), (uint32_t)(ate * kNL * 2));  // inclui a espera do TE
   lv_display_flush_ready(d);

@@ -3,6 +3,7 @@
 #include <deque>
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_task_wdt.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
@@ -66,7 +67,9 @@ void app(void*) {
   s_nucleo = new casa::Nucleo(casa::Portas{s_http, s_ws, s_relogio, s_aleatorio, s_som, s_tela, s_jpeg, s_cofre, s_lan, s_rede});
   s_nucleo->iniciar();
   uint32_t espera = 0;
+  ESP_ERROR_CHECK_WITHOUT_ABORT(esp_task_wdt_add(nullptr));  // parada por 60 s = reiniciar sozinho
   for (;;) {
+    esp_task_wdt_reset();
     std::function<void()>* f;
     while (xQueueReceive(s_fila, &f, pdMS_TO_TICKS(espera)) == pdTRUE) {
       (*f)();

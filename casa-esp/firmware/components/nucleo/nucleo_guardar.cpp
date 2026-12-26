@@ -1,8 +1,10 @@
 // O que sobrevive a desligar. Nenhuma foto, nenhum valor de aparelho.
 #include <algorithm>
 #include "interno.h"
+#include "tempos.h"
 
 namespace casa {
+using namespace tempos;
 namespace {
 std::string texto(const JsonDocument& d) {
   std::string s;
@@ -16,7 +18,31 @@ std::string nome_modelo(const std::string& id) {
 }
 }  // namespace
 
+bool Nucleo::Interno::guardar(const char* k, const std::string& v) {
+  bool certo = p.cofre.gravar(k, v);
+  if (certo) {
+    if (a_gravar.erase(k)) sujo = true;
+  } else {
+    if (a_gravar.empty()) regravar_em = agora() + kRegravar;
+    a_gravar[k] = v;
+    erro(std::string("Nao consegui gravar ") + k);
+  }
+  return certo;
+}
+void Nucleo::Interno::passo_guardar() {
+  if (a_gravar.empty() || agora() < regravar_em) return;
+  regravar_em = agora() + kRegravar;
+  for (auto& [k, v] : std::map(a_gravar)) guardar(k.c_str(), v);
+}
+void Nucleo::Interno::desfazer_teste() {
+  JsonDocument d;
+  if (deserializeJson(d, cofre("volta")) || !d["ssid"].is<const char*>()) return;
+  bool a = guardar("wifi_ssid", d["ssid"] | ""), b = guardar("wifi_senha", d["senha"] | ""), c = guardar("chave", d["chave"] | "");
+  if (a && b && c) guardar("volta", "");
+}
+
 void Nucleo::Interno::carregar() {
+  desfazer_teste();
   JsonDocument d;
   deserializeJson(d, cofre("painel"));
   id = d["id"] | "";
@@ -68,18 +94,18 @@ void Nucleo::Interno::salvar_painel() {
   d["sil_de"] = cfg.silencio.de;
   d["sil_ate"] = cfg.silencio.ate;
   d["papel"] = (int)pn.papel();
-  p.cofre.gravar("painel", texto(d));
+  guardar("painel", texto(d));
 }
 void Nucleo::Interno::salvar_decks() {
   JsonDocument d;
   JsonArray a = d.to<JsonArray>();
   for (auto& x : decks) if (x.tipo == TipoDeck::Grade) por(a.add<JsonObject>(), x);
-  if (!p.cofre.gravar("decks", texto(d))) erro("Nao consegui salvar os decks");
+  guardar("decks", texto(d));
 }
 void Nucleo::Interno::salvar_pares() {
   JsonDocument d;
   pn.guardar(d.to<JsonObject>());
-  p.cofre.gravar("pares", texto(d));
+  guardar("pares", texto(d));
   salvar_painel();  // o papel anda junto
 }
 
@@ -112,7 +138,7 @@ void Nucleo::Interno::ler_campainha(JsonObjectConst d) {
 void Nucleo::Interno::salvar_campainha() {
   JsonDocument d;
   por_campainha(d.to<JsonObject>());
-  p.cofre.gravar("campainha", texto(d));
+  guardar("campainha", texto(d));
 }
 
 void Nucleo::Interno::por_casa(JsonObject d) const {
@@ -176,7 +202,7 @@ void Nucleo::Interno::ler_casa(JsonObjectConst d) {
 void Nucleo::Interno::salvar_casa() {
   JsonDocument d;
   por_casa(d.to<JsonObject>());
-  if (!p.cofre.gravar("casa", texto(d))) erro("Nao consegui salvar os comodos");
+  guardar("casa", texto(d));
 }
 
 void Nucleo::Interno::vestir(Aparelho& a) {
@@ -206,7 +232,8 @@ void Nucleo::Interno::guardar_modelo(const Aparelho& a) {
     if (c.numerico) { o["e"] = c.escala; if (!c.unidade.empty()) o["u"] = c.unidade; }
     for (auto& s : c.opcoes) o["o"].add(s);
   }
-  p.cofre.gravar(nome_modelo(a.id).c_str(), texto(d));
+  // Só poupa pedidos à Tuya: se não couber, será lido de novo. Não é aviso para a casa.
+  if (!p.cofre.gravar(nome_modelo(a.id).c_str(), texto(d))) erro("Nao consegui gravar um modelo");
 }
 void Nucleo::Interno::esquecer_modelo(const std::string& x) {
   modelo_em.erase(x);
