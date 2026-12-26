@@ -54,16 +54,16 @@ struct SilencioCfg {
   bool ativo = false;
   std::string de = "22:00", ate = "07:00";
 };
-enum class Destaque { Ambar, Violeta };  // conjunto de cores do que está ligado
 struct PainelCfg {
   int brilho = 80, volume = 70, repouso_s = 60;
   bool pede_foto = true;
   int fuso_min = -180;  // horário de Brasília
   bool reduzir_animacoes = false;   // mesmo conteúdo, sem movimento
   bool transicoes_simples = false;  // sem deslizar a tela inteira
-  Destaque destaque = Destaque::Ambar;
+  bool noite = true;                // das 20h às 6h, o que está ligado aparece mais escuro
   SilencioCfg silencio;
 };
+enum class Cena { Claro, Cinema, Noite };
 enum class TipoAviso {
   SemWifi, SemInternet, SemPrincipal, Limitado, SemTempoReal,
   CampainhaNaoConfigurada, CampainhaSemSinal, FicouSemConexao, GrupoParcial, NaoSalvou
@@ -74,6 +74,7 @@ struct Aviso {
   int ok = 0, total = 0;          // GrupoParcial
   int segundos = 0;               // Limitado
   std::string nome;               // SemPrincipal; GrupoParcial: o primeiro que falhou
+  std::optional<Cena> cena;       // GrupoParcial: vazio = era "Apagar tudo"
 };
 struct ConexaoUi {
   EstadoConexao estado = EstadoConexao::SemConfiguracao;
@@ -107,6 +108,8 @@ struct ClimaUi {
   int graus = 0;
   TempoCeu ceu = TempoCeu::Desconhecido;
   bool dia = true;
+  struct Dia { int semana = 0, minima = 0, maxima = 0; TempoCeu ceu = TempoCeu::Desconhecido; };  // semana: 0 = domingo
+  std::vector<Dia> dias;  // de hoje em diante; vazio = sem previsão: NÃO mostrar
   BuscaCidade busca = BuscaCidade::Nenhuma;
   struct Achada { std::string nome, regiao; };
   std::vector<Achada> cidades;  // para a pessoa escolher
@@ -155,7 +158,7 @@ struct Intencao {
     ApagarComodo, Organizar, ConfigurarPainel, DefinirSilencio, AtualizarAparelhos,
     TentarDeNovo, MostrarCodigoPareamento, DefinirReserva, RemoverPainel,
     ModoDiagnostico, AbrirPortal, FecharPortal, ApagarConfiguracao, SalvarDeck,
-    BuscarCidade, EscolherCidade, DefinirSensor, VerToque
+    BuscarCidade, EscolherCidade, DefinirSensor, VerToque, AplicarCena
   };
   Tipo tipo = Tipo::TentarDeNovo;
   std::string aparelho_id, codigo, toque_id, painel_id, de, ate;
@@ -165,8 +168,8 @@ struct Intencao {
   bool comecar = true;                                // AprenderCampainha
   bool ligado = false;                                // permitir, ativo, reserva
   int indice = -1;                                    // EscolherCidade; -1 = sem clima
-  std::optional<bool> oculto, fora_do_apagar_tudo, pede_foto, reduzir_animacoes, transicoes_simples;
-  std::optional<Destaque> destaque;                   // ConfigurarPainel
+  std::optional<bool> oculto, fora_do_apagar_tudo, pede_foto, reduzir_animacoes, transicoes_simples, noite;
+  Cena cena = Cena::Claro;                            // AplicarCena, com comodo_id
   std::optional<Deck> deck;                           // SalvarDeck: a grade inteira
   std::optional<int> brilho, volume, repouso_s, fuso_min;
 };
@@ -186,11 +189,20 @@ std::vector<const Controle*> interruptores(const Aparelho&);
 std::optional<bool> ligado(const Aparelho&);
 // Aparelhos que "Apagar tudo" atingiria agora. comodo vazio = casa toda.
 std::vector<std::string> apagaveis(const std::vector<Aparelho>&, const std::optional<std::string>& comodo_id);
+// Cenas: o que cada luz deve ficar, só com o que ela declarou. Quem não regula
+// o brilho fica ligada em Claro e desligada em Cinema e Noite.
+struct PassoCena { const Controle* controle; Valor valor; };
+std::vector<PassoCena> plano_cena(const Aparelho&, Cena);
+std::vector<const Aparelho*> luzes_da_cena(const std::vector<Aparelho>&, const std::string& comodo_id);  // inclui as sem sinal
+enum class SituacaoCena { Nao, Indo, Sim };
+SituacaoCena situacao_cena(const std::vector<Aparelho>&, const std::string& comodo_id, Cena);
+bool de_noite(const PainelCfg&, int64_t hora_ms);  // hora 0 = não se sabe: falso
 // O caminho de um comando, para a tela animar sem mentir. Confirmado dura
 // pouco e só acontece quando a fonte disse que mudou.
 enum class Ciclo { Parado, Pendente, Confirmado, Falhou };
 Ciclo ciclo(const Controle&);
-// Blocos que devem aparecer. Sem clima válido, o bloco some e o vizinho da
+// Blocos que devem aparecer. Sem clima válido, um bloco alto vira relógio (se
+// o deck ainda não tem um); um baixo some e o vizinho da
 // esquerda ocupa o lugar.
 std::vector<Bloco> blocos_visiveis(const Deck&, const ClimaUi&);
 int para_pct(const Controle&, int64_t valor);

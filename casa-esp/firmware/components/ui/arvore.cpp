@@ -13,7 +13,7 @@ enum class Tipo : uint8_t { Caixa, Carta, Texto, Simbolo, Regua, Objeto };
 struct Carta {
   Visual v;
   int16_t luz = 0, aperto = 0, erro = 0, giro = 0;  // 0..256; giro em graus
-  bool apertada = false;
+  bool apertada = false, cola_cima = false, cola_baixo = false;
 };
 struct Trato {  // uma régua em uso
   Regua r;
@@ -57,7 +57,7 @@ int luz_em(lv_obj_t* o) {
     if (p != o && n->carta && n->carta->v.fundo >= 0) {
       auto& c = *n->carta;
       if (c.luz <= 0) return 0;
-      if (c.luz >= 256 || c.v.discreto) return c.luz;
+      if (c.luz >= 256) return c.luz;
       auto falta = [](int v, int de, int ate, int fim) { return v < de ? (de ? (de - v) * 256 / de : 0) : v > ate ? (v - ate) * 256 / std::max(1, fim - ate) : 0; };
       int k = std::max(falta(cx, c.v.ix - c.v.ir, c.v.ix + c.v.ir, n->l), falta(cy, c.v.iy - c.v.ir, c.v.iy + c.v.ir, n->a));
       return std::clamp((c.luz - k * 200 / 256) * 5, 0, 256);
@@ -203,13 +203,26 @@ void girar(lv_obj_t* o, bool sim) {
   lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
   lv_anim_start(&a);
 }
-void ret(lv_layer_t* c, const lv_area_t& r, int raio, uint32_t f, int32_t borda = -1, int bl = 0) {
+void ret(lv_layer_t* c, const lv_area_t& r, int raio, uint32_t f, int32_t f2 = -1, bool lado = false) {  // f2: embaixo (ou à direita), em degradê
   lv_draw_rect_dsc_t d;
   lv_draw_rect_dsc_init(&d);
   d.radius = raio;
   d.bg_color = cor(f);
-  if (borda >= 0) { d.border_color = cor(borda); d.border_width = bl; }
+  if (f2 >= 0) {
+    d.bg_grad.dir = lado ? LV_GRAD_DIR_HOR : LV_GRAD_DIR_VER;
+    d.bg_grad.stops_count = 2;
+    d.bg_grad.stops[0] = {cor(f), LV_OPA_COVER, 0};
+    d.bg_grad.stops[1] = {cor((uint32_t)f2), LV_OPA_COVER, 255};
+  }
   lv_draw_rect(c, &d, &r);
+}
+// Só o pedaço de r que está em janela: cantos redondos de um lado e retos do outro.
+void ret_em(lv_layer_t* c, const lv_area_t& janela, const lv_area_t& r, int raio, uint32_t f, int32_t f2 = -1) {
+  lv_area_t antes = c->_clip_area, k = {std::max(antes.x1, janela.x1), std::max(antes.y1, janela.y1), std::min(antes.x2, janela.x2), std::min(antes.y2, janela.y2)};
+  if (k.x1 > k.x2 || k.y1 > k.y2) return;
+  c->_clip_area = k;
+  ret(c, r, raio, f, f2);
+  c->_clip_area = antes;
 }
 void arco(lv_layer_t* c, int x, int y, int raio, int esp, int de, int ate, uint32_t f, bool redondo = true) {
   if (ate <= de) return;
@@ -224,7 +237,7 @@ void arco(lv_layer_t* c, int x, int y, int raio, int esp, int de, int ate, uint3
   d.rounded = redondo;
   lv_draw_arc(c, &d);
 }
-void disco(lv_layer_t* c, int x, int y, int r, uint32_t f, int32_t borda = -1, int bl = 0) { ret(c, {x - r, y - r, x + r - 1, y + r - 1}, LV_RADIUS_CIRCLE, f, borda, bl); }
+void disco(lv_layer_t* c, int x, int y, int r, uint32_t f) { ret(c, {x - r, y - r, x + r - 1, y + r - 1}, LV_RADIUS_CIRCLE, f); }
 
 void desenhar_carta(lv_event_t* e) {
   auto* o = (lv_obj_t*)lv_event_get_target(e);
@@ -238,37 +251,37 @@ void desenhar_carta(lv_event_t* e) {
   lv_obj_get_coords(o, &r);
   if (v.pilula) {
     int m = (r.y1 + r.y2 + 1) / 2, ra = (r.y2 - r.y1 + 1) / 2, x = entre(r.x1 + ra, r.x2 + 1 - ra, c.luz);
-    ret(cam, r, LV_RADIUS_CIRCLE, nv(misturar(tema::kBorda, d.cheio, c.luz)));
-    disco(cam, x, m, ra - 4, nv(misturar(tema::kTextoFraco, c.luz > 128 ? d.sobre : tema::kTexto, c.luz)));
+    ret(cam, r, LV_RADIUS_CIRCLE, nv(misturar(tema::kBolha, tema::kVerde, c.luz)));
+    disco(cam, x, m, ra - 2, nv(tema::kBranco));
     return;
   }
-  int ix = r.x1 + v.ix, iy = r.y1 + v.iy;
+  int ix = r.x1 + v.ix, iy = r.y1 + v.iy, raio = std::min<int>(v.raio, lv_area_get_height(&r) / 2);
+  if (v.item) {  // linha de lista: não recua, só clareia
+    lv_area_t g = {r.x1, r.y1 - (c.cola_cima ? 40 : 0), r.x2, r.y2 + (c.cola_baixo ? 40 : 0)};
+    if (v.fundo >= 0) ret_em(cam, r, g, raio, nv(misturar((uint32_t)v.fundo, tema::kBolha, c.aperto)));
+    if (c.cola_baixo) ret(cam, {r.x1 + v.divisa, r.y2, r.x2, r.y2}, 0, nv(tema::kDivisa));
+    return;
+  }
   // recua proporcionalmente ao aperto
-  int k = tema::kAperto * c.aperto / 256;
+  int k = tema::kAperto * c.aperto / 256 + v.folga;
   lv_area_increase(&r, -k, -k);
-  int raio = std::min<int>(v.raio, (lv_area_get_height(&r)) / 2);
   int32_t f = v.fundo;
   if (f < 0 && c.aperto) f = misturar(tema::kFundo, tema::kCartaoAlto, c.aperto);
   else if (f >= 0) f = misturar(f, tema::kBranco, c.aperto * 22 / 256);
-  int32_t circ = v.circulo, borda = v.borda;
-  if (v.discreto) { borda = misturar(f, d.realce, c.luz * 200 / 256); circ = misturar(circ, d.penumbra, c.luz); }
-  int luz = v.discreto ? 0 : c.luz;
-  if (f >= 0 && luz < 256) ret(cam, r, raio, nv(f), borda >= 0 ? (int32_t)nv(borda) : -1, 1);
-  if (luz < 256 && v.ir && circ >= 0) disco(cam, ix, iy, v.ir, nv(circ));
-  if (luz > 0) {  // a luz: do círculo do ícone até as bordas do cartão, sempre opaca
+  if (f >= 0 && c.luz < 256) ret(cam, r, raio, nv(f), v.fundo2 >= 0 ? (int32_t)nv(v.fundo2) : -1, v.lado);
+  if (c.luz > 0) {  // a luz: da bolha do ícone até as bordas do cartão, sempre opaca
     lv_area_t q = {ix - v.ir, iy - v.ir, ix + v.ir - 1, iy + v.ir - 1};
     q = {entre(q.x1, r.x1, c.luz), entre(q.y1, r.y1, c.luz), entre(q.x2, r.x2, c.luz), entre(q.y2, r.y2, c.luz)};
-    uint32_t cheio = misturar(d.cheio, tema::kBranco, c.aperto * 40 / 256);
-    ret(cam, q, entre(std::max(v.ir, 1), raio, c.luz), nv(cheio));
-    if (v.ir && circ >= 0 && c.luz > 128) disco(cam, ix, iy, v.ir, nv(misturar(d.cheio, d.sobre, (c.luz - 128) * 36 / 128)));
+    ret(cam, q, entre(std::max(v.ir, 1), raio, c.luz), nv(misturar(d.peca, tema::kPreto, c.aperto * 30 / 256)));
   }
-  int ra = v.ir ? v.ir + 4 : 18;
+  if (v.ir && v.circulo >= 0) disco(cam, ix, iy, v.ir, nv(misturar((uint32_t)v.circulo, misturar(tema::kPreto, (uint32_t)v.tom, d.selo), c.luz)));
+  int ra = v.ir ? v.ir + 5 : 18;
   if (v.pendente) {
-    uint32_t p = c.luz >= 256 ? d.sobre : d.realce;
+    uint32_t p = c.luz >= 256 ? tema::kPreto : tema::kBranco;
     if (mov::parado()) for (int g = 0; g < 360; g += 60) arco(cam, ix, iy, ra, 3, g, g + 30, nv(p), false);
     else arco(cam, ix, iy, ra, 3, c.giro + 270, c.giro + 270 + 100, nv(p));
   } else if (c.erro > 0) {
-    arco(cam, ix, iy, ra, 3, 0, 360, nv(misturar(c.luz >= 256 ? d.cheio : tema::kCartao, tema::kProblema, c.erro)), false);
+    arco(cam, ix, iy, ra, 3, 0, 360, nv(misturar(c.luz >= 256 ? d.peca : tema::kCartao, tema::kVermelho, c.erro)), false);
   }
 }
 void cobre_carta(lv_event_t* e) {  // evita pintar por baixo do que o cartão já tapa
@@ -278,7 +291,8 @@ void cobre_carta(lv_event_t* e) {  // evita pintar por baixo do que o cartão j�
   lv_area_t r;
   lv_obj_get_coords(o, &r);
   const lv_area_t* q = lv_event_get_cover_area(e);
-  int m = tema::kAperto + 1, x = std::min<int>(c.v.raio, lv_area_get_height(&r) / 2);
+  if (c.v.item && c.cola_cima && c.cola_baixo) return lv_event_set_cover_res(e, q->x1 >= r.x1 && q->x2 <= r.x2 && q->y1 >= r.y1 && q->y2 <= r.y2 ? LV_COVER_RES_COVER : LV_COVER_RES_NOT_COVER);
+  int m = tema::kAperto + 1 + c.v.folga, x = m - 1 + std::min<int>(c.v.raio, lv_area_get_height(&r) / 2);
   auto dentro = [&](int mx, int my) { return q->x1 >= r.x1 + mx && q->x2 <= r.x2 - mx && q->y1 >= r.y1 + my && q->y2 <= r.y2 - my; };
   lv_event_set_cover_res(e, dentro(m, x) || dentro(x, m) ? LV_COVER_RES_COVER : LV_COVER_RES_NOT_COVER);
 }
@@ -304,50 +318,26 @@ void ao_clicar(lv_event_t* e) {
   lv_obj_t* cartao = no(lv_obj_get_parent(o)) && no(lv_obj_get_parent(o))->carta ? lv_obj_get_parent(o) : o;  // botão dentro do cartão: vale o cartão
   lv_obj_get_coords(cartao, &g_tocada.area);
   auto* c = no(cartao)->carta;
-  g_tocada.tom = c && c->luz > 128 && !c->v.discreto ? tema::d().cheio : c && c->v.fundo >= 0 ? (uint32_t)c->v.fundo : tema::kCartao;
+  g_tocada.tom = c && c->luz > 128 ? tema::d().peca : c && c->v.fundo >= 0 ? (uint32_t)c->v.fundo : tema::kCartao;
   Cb cb = n->cb;  // cópia: o clique pode trocar a tela
   if (cb) cb();
 }
 
-// ------------------------------------------------------------------ régua (arco e trilho)
-constexpr int kEspArco = 20, kPegaArco = 15, kPegaTrilho = 19;
+// ------------------------------------------------------------------ régua
+constexpr int kPonta = 22;  // Deitada: raio do trilho e o quanto sobra de cada lado
 int pct_regua(const Trato& t, int v) { return (v - t.r.minimo) * 1000 / std::max(1, t.r.maximo - t.r.minimo); }
-void medir_arco(lv_obj_t* o, int& cx, int& cy, int& r) {
-  lv_area_t q;
-  lv_obj_get_coords(o, &q);
-  cx = (q.x1 + q.x2 + 1) / 2;
-  cy = (q.y1 + q.y2 + 1) / 2;
-  r = lv_area_get_width(&q) / 2 - (kPegaArco - kEspArco / 2) - 1;  // externo
-}
-void ponto_arco(int cx, int cy, int r, int graus, int& x, int& y) {
-  float g = graus * 0.0174533f, m = r - kEspArco / 2.f;
-  x = cx + (int)std::lround(m * std::cos(g));
-  y = cy + (int)std::lround(m * std::sin(g));
+int borda_regua(const Trato& t, const lv_area_t& q, int v) {  // até onde vai o preenchimento
+  if (t.r.desenho == Regua::EmPe) return q.y2 + 1 - lv_area_get_height(&q) * pct_regua(t, v) / 1000;
+  return q.x1 + 2 * kPonta - 1 + (lv_area_get_width(&q) - 2 * kPonta) * pct_regua(t, v) / 1000;
 }
 void invalidar_regua(lv_obj_t* o, int de, int ate) {  // só o pedaço que mudou
   Trato& t = *no(o)->trato;
   lv_area_t q;
   lv_obj_get_coords(o, &q);
-  if (t.r.desenho == Regua::Arco) {
-    int cx, cy, r, a0 = 135 + pct_regua(t, std::min(de, ate)) * 270 / 1000, a1 = 135 + pct_regua(t, std::max(de, ate)) * 270 / 1000;
-    medir_arco(o, cx, cy, r);
-    // em fatias de no máximo 45°, para a caixa não engolir o arco inteiro
-    for (int a = a0; a <= a1; a += 45) {
-      lv_area_t s = {q.x2, q.y2, q.x1, q.y1};
-      for (int g = a; ; g = std::min(g + 15, std::min(a + 45, a1))) {
-        int x, y;
-        ponto_arco(cx, cy, r, g, x, y);
-        int m = kPegaArco + 2;
-        s = {std::min<int32_t>(s.x1, x - m), std::min<int32_t>(s.y1, y - m), std::max<int32_t>(s.x2, x + m), std::max<int32_t>(s.y2, y + m)};
-        if (g >= std::min(a + 45, a1)) break;
-      }
-      lv_obj_invalidate_area(o, &s);
-    }
-  } else {
-    int u = lv_area_get_width(&q) - 44, x0 = q.x1 + 22 + u * pct_regua(t, std::min(de, ate)) / 1000, x1 = q.x1 + 22 + u * pct_regua(t, std::max(de, ate)) / 1000;
-    lv_area_t s = {x0 - 24, q.y1, x1 + 24, q.y2};
-    lv_obj_invalidate_area(o, &s);
-  }
+  int a = borda_regua(t, q, de), b = borda_regua(t, q, ate);
+  if (a > b) std::swap(a, b);
+  lv_area_t s = t.r.desenho == Regua::EmPe ? lv_area_t{q.x1, a - 2, q.x2, b + 2} : lv_area_t{a - kPonta, q.y1, b + 2, q.y2};
+  lv_obj_invalidate_area(o, &s);
 }
 void ex_mostra(void* o, int32_t v) {
   Trato& t = *no((lv_obj_t*)o)->trato;
@@ -363,78 +353,33 @@ void desenhar_regua(lv_event_t* e) {
   lv_layer_t* cam = lv_event_get_layer(e);
   auto nv = [&](uint32_t k) { return com_nevoa(k, n.nevoa); };
   bool ha = t.r.valor.has_value();
-  uint32_t c = t.r.apagado ? 0x6B7178 : t.r.cor;
-  int p = ha ? pct_regua(t, t.mostra) : 0;
-  if (t.r.desenho == Regua::Arco) {
-    int cx, cy, r, x, y, g = 135 + p * 270 / 1000;
-    medir_arco(o, cx, cy, r);
-    arco(cam, cx, cy, r, kEspArco, 135, 405, nv(tema::kCartaoAlto));
-    if (!ha) return;
-    arco(cam, cx, cy, r, kEspArco, 135, std::max(g, 136), nv(c));
-    ponto_arco(cx, cy, r, g, x, y);
-    disco(cam, x, y, kPegaArco, nv(t.r.pendente ? tema::kFundo : tema::kTexto), nv(t.r.pendente ? c : tema::kFundo), t.r.pendente ? 4 : 3);
-    return;
-  }
+  uint32_t c = t.r.apagado ? tema::kInativo : t.r.cor;
   lv_area_t q;
   lv_obj_get_coords(o, &q);
-  int u = lv_area_get_width(&q) - 44, m = (q.y1 + q.y2 + 1) / 2, x = q.x1 + 22 + u * p / 1000;
-  lv_area_t tr = {q.x1, m - 22, q.x2, m + 21};
-  uint32_t miolo = tema::kTexto;
-  if (t.r.desenho == Regua::Cheio) {
-    ret(cam, tr, 22, nv(tema::kCartaoAlto));
-    if (ha) { lv_area_t f = tr; f.x2 = x + 21; ret(cam, f, 22, nv(c)); }
-  } else {
-    lv_draw_rect_dsc_t d;
-    lv_draw_rect_dsc_init(&d);
-    d.radius = 22;
-    d.bg_grad.dir = LV_GRAD_DIR_HOR;
-    static const uint32_t tons[] = {tema::kLuzQuente, tema::kLuzNeutra, tema::kLuzFria};
-    static const uint32_t matizes[] = {0xFF3030, 0xFFE030, 0x38E048, 0x30E0E8, 0x4058FF, 0xF040E8, 0xFF3030};
-    bool tom = t.r.desenho == Regua::Tom;
-    int qt = tom ? 3 : 7;
-    static_assert(LV_GRADIENT_MAX_STOPS >= 7, "o trilho de cores precisa de 7 paradas");
-    d.bg_grad.stops_count = qt;
-    for (int i = 0; i < qt; ++i) {
-      d.bg_grad.stops[i].color = cor(nv(tom ? tons[i] : matizes[i]));
-      d.bg_grad.stops[i].opa = LV_OPA_COVER;
-      d.bg_grad.stops[i].frac = i * 255 / (qt - 1);
-    }
-    lv_draw_rect(cam, &d, &tr);
-    int s = p * (qt - 1) * 256 / 1000, i = std::min(s / 256, qt - 2);
-    miolo = tom ? misturar(tons[i], tons[i + 1], s - i * 256) : misturar(matizes[i], matizes[i + 1], s - i * 256);
+  int k = borda_regua(t, q, t.mostra);
+  if (t.r.desenho == Regua::EmPe) {
+    constexpr int kR = 28;
+    ret(cam, q, kR, nv(tema::kCartaoAlto));
+    if (ha) ret_em(cam, {q.x1, k, q.x2, q.y2}, q, kR, nv(t.r.apagado ? c : t.r.cor2), nv(c));
+    return;
   }
+  int m = (q.y1 + q.y2 + 1) / 2;
+  lv_area_t tr = {q.x1, m - kPonta, q.x2, m + kPonta - 1};
+  ret(cam, tr, kPonta, nv(tema::kCartaoAlto));
   if (!ha) return;
-  disco(cam, x, m, kPegaTrilho, nv(t.r.pendente ? tema::kFundo : miolo), nv(tema::kBranco), 4);
+  tr.x2 = k;
+  ret(cam, tr, kPonta, nv(c));
+  disco(cam, k - kPonta + 1, m, 4, nv(misturar(c, tema::kPreto, 110)));
 }
-int valor_do_dedo(lv_obj_t* o, bool primeiro) {
+int valor_do_dedo(lv_obj_t* o) {
   Trato& t = *no(o)->trato;
   lv_point_t p;
   lv_indev_get_point(lv_indev_active(), &p);
-  int k;
-  if (t.r.desenho == Regua::Arco) {
-    int cx, cy, r;
-    medir_arco(o, cx, cy, r);
-    int g = (int)std::lround(std::atan2((float)(p.y - cy), (float)(p.x - cx)) * 57.29578f) - 135;
-    g = (g + 720) % 360;
-    int antes = pct_regua(t, t.mostra) * 270 / 1000;
-    if (g > 270) g = (primeiro ? g < 315 : antes > 135) ? 270 : 0;  // no vão de baixo
-    if (!primeiro && std::abs(g - antes) > 180) g = antes > 135 ? 270 : 0;  // não atravessa de 100 para 0
-    k = g * 1000 / 270;
-  } else {
-    lv_area_t q;
-    lv_obj_get_coords(o, &q);
-    k = std::clamp((int)(p.x - q.x1 - 22) * 1000 / std::max<int>(1, lv_area_get_width(&q) - 44), 0, 1000);
-  }
-  return t.r.minimo + (k * (t.r.maximo - t.r.minimo) + 500) / 1000;
-}
-bool no_anel(lv_obj_t* o) {
-  if (no(o)->trato->r.desenho != Regua::Arco) return true;
-  lv_point_t p;
-  lv_indev_get_point(lv_indev_active(), &p);
-  int cx, cy, r;
-  medir_arco(o, cx, cy, r);
-  int dx = p.x - cx, dy = p.y - cy, q = dx * dx + dy * dy, dentro = r - kEspArco - 24, fora = r + 26;
-  return q >= dentro * dentro && q <= fora * fora;
+  lv_area_t q;
+  lv_obj_get_coords(o, &q);
+  int k = t.r.desenho == Regua::EmPe ? (int)(q.y2 + 1 - p.y) * 1000 / std::max<int>(1, lv_area_get_height(&q))
+                                     : (int)(p.x - q.x1 - kPonta) * 1000 / std::max<int>(1, lv_area_get_width(&q) - 2 * kPonta);
+  return t.r.minimo + (std::clamp(k, 0, 1000) * (t.r.maximo - t.r.minimo) + 500) / 1000;
 }
 void pegar(lv_obj_t* o) {  // a partir daqui o dedo manda no valor
   Trato& t = *no(o)->trato;
@@ -442,15 +387,15 @@ void pegar(lv_obj_t* o) {  // a partir daqui o dedo manda no valor
   t.inicio = t.r.valor ? t.mostra : -1;
   lv_anim_delete(o, ex_mostra);
   if (!t.r.valor) { t.r.valor = t.r.minimo; lv_obj_invalidate(o); }
-  if (t.r.desenho != Regua::Arco) lv_obj_set_scroll_chain_ver(o, false);
-  ex_mostra(o, valor_do_dedo(o, true));
+  if (t.r.desenho == Regua::Deitada) lv_obj_set_scroll_chain_ver(o, false);
+  ex_mostra(o, valor_do_dedo(o));
 }
 bool largar(lv_obj_t* o) {  // falso: nem chegou a pegar
   Trato& t = *no(o)->trato;
   t.arrasto.eixo = dedo::Eixo::Nenhum;
   if (!t.dedo) return false;
   t.dedo = false;
-  if (t.r.desenho != Regua::Arco) lv_obj_set_scroll_chain_ver(o, true);
+  if (t.r.desenho == Regua::Deitada) lv_obj_set_scroll_chain_ver(o, true);
   return true;
 }
 void dedo_regua(lv_event_t* e) {
@@ -459,11 +404,11 @@ void dedo_regua(lv_event_t* e) {
   switch (lv_event_get_code(e)) {
     case LV_EVENT_PRESSED:
       largar(o);
-      if (dedo::engolir(no(o)->id.c_str()) || !no_anel(o)) return;  // o miolo do arco não é o arco
-      if (t.r.desenho == Regua::Arco) pegar(o); else t.arrasto.comecar();
+      if (dedo::engolir(no(o)->id.c_str())) return;
+      if (t.r.desenho == Regua::EmPe) pegar(o); else t.arrasto.comecar();
       return;
     case LV_EVENT_PRESSING:
-      if (t.dedo) ex_mostra(o, valor_do_dedo(o, false));
+      if (t.dedo) ex_mostra(o, valor_do_dedo(o));
       else if (t.arrasto.decidir()) pegar(o);
       return;
     case LV_EVENT_PRESS_LOST:  // a campainha tocou ou a tela mudou: não é um pedido
@@ -545,7 +490,7 @@ lv_obj_t* carta(lv_obj_t* pai, const std::string& chave, int x, int y, int l, in
   Visual antes = n.carta->v;
   auto& c = *n.carta;
   c.v = v;
-  if (antes.fundo != v.fundo || antes.raio != v.raio || antes.borda != v.borda || antes.ix != v.ix || antes.iy != v.iy || antes.ir != v.ir || antes.circulo != v.circulo) lv_obj_invalidate(o);
+  if (antes.fundo != v.fundo || antes.raio != v.raio || antes.fundo2 != v.fundo2 || antes.tom != v.tom || antes.divisa != v.divisa || antes.ix != v.ix || antes.iy != v.iy || antes.ir != v.ir || antes.circulo != v.circulo) lv_obj_invalidate(o);
   if (antes.pendente != v.pendente) girar(o, v.pendente);
   if (antes.aceso != v.aceso) animar(o, ex_luz, c.luz, v.aceso ? 256 : 0, v.pilula ? mov::kInterruptor : v.aceso ? mov::kLigar : mov::kDesligar, mov::suave, 0, nullptr, false);
   if (antes.erro != v.erro) {
@@ -582,7 +527,7 @@ lv_obj_t* simbolo(lv_obj_t* pai, const char* s, int cx, int cy, uint32_t c, cons
   No& n = *no(o);
   if (n.fonte != f) { n.fonte = f; lv_obj_set_style_text_font(o, f, 0); }
   // Todo ícone ocupa um quadrado; centrar pelo traço o deixaria torto no círculo.
-  int a = (int)lv_font_get_line_height(f), l = lv_font_get_glyph_width(f, 0xEAC1, 0);
+  int a = (int)lv_font_get_line_height(f), l = lv_font_get_glyph_width(f, 0xF02DC, 0);
   posicionar(o, cx - l / 2, cy - a / 2, l + 2, a);
   mudar_texto(o, s);
   n.letra = c;
@@ -602,13 +547,13 @@ lv_obj_t* regua(lv_obj_t* pai, const std::string& chave, int x, int y, int l, in
     lv_obj_add_event_cb(o, desenhar_regua, LV_EVENT_DRAW_MAIN, nullptr);
     lv_obj_add_event_cb(o, dedo_regua, LV_EVENT_ALL, nullptr);
     lv_obj_set_scroll_chain(o, false);
-    if (r.desenho != Regua::Arco) lv_obj_set_scroll_chain_ver(o, true);  // na vertical, quem rola é a lista
+    if (r.desenho == Regua::Deitada) lv_obj_set_scroll_chain_ver(o, true);  // na vertical, quem rola é a lista
     lv_obj_set_gesture_bubble(o, false);
     if (r.valor && r.ao_mover) r.ao_mover(n.trato->mostra);
     return o;
   }
   Trato& t = *n.trato;
-  bool ha = t.r.valor.has_value(), muda = t.r.cor != r.cor || t.r.apagado != r.apagado || t.r.pendente != r.pendente || t.r.desenho != r.desenho;
+  bool ha = t.r.valor.has_value(), muda = t.r.cor != r.cor || t.r.cor2 != r.cor2 || t.r.apagado != r.apagado || t.r.pendente != r.pendente || t.r.desenho != r.desenho;
   auto fica = t.r.valor;
   t.r = r;
   if (muda) lv_obj_invalidate(o);
@@ -624,6 +569,21 @@ lv_obj_t* regua(lv_obj_t* pai, const std::string& chave, int x, int y, int l, in
   }
   if (t.r.valor && t.r.ao_mover) t.r.ao_mover(t.mostra);  // o número escrito é sempre o que o desenho mostra
   return o;
+}
+void agrupar(lv_obj_t* l) {
+  No* antes = nullptr;
+  lv_obj_t* oa = nullptr;
+  auto por = [](lv_obj_t* o, bool& k, bool v) { if (k != v) { k = v; lv_obj_invalidate(o); } };
+  for (int i = 0; i < no(l)->cursor; ++i) {
+    lv_obj_t* o = lv_obj_get_child(l, i);
+    No* n = no(o);
+    bool item = n->carta && n->carta->v.item, junto = item && antes && antes->y + antes->a == n->y;
+    if (antes) por(oa, antes->carta->cola_baixo, junto);
+    if (item) por(o, n->carta->cola_cima, junto);
+    antes = item ? n : nullptr;
+    oa = o;
+  }
+  if (antes) por(oa, antes->carta->cola_baixo, false);
 }
 bool arrastando(lv_obj_t* o) { return no(o)->trato && no(o)->trato->dedo; }
 void acender_do_zero(lv_obj_t* o) {

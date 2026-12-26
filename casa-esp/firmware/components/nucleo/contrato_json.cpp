@@ -1,4 +1,5 @@
 #include "contrato_json.h"
+#include <algorithm>
 #include "decks.h"
 #include "texto.h"
 
@@ -17,10 +18,10 @@ const char* const kFaseAprendizado[] = {"silencio", "aperte", "nada_chegou", "es
 const char* const kTipoAviso[] = {"sem_wifi", "sem_internet", "sem_principal", "limitado", "sem_tempo_real", "campainha_nao_configurada", "campainha_sem_sinal", "ficou_sem_conexao", "grupo_parcial", "nao_salvou"};
 const char* const kCeu[] = {"desconhecido", "limpo", "parcial", "nublado", "neblina", "garoa", "chuva", "neve", "tempestade"};
 const char* const kBuscaCidade[] = {"nenhuma", "buscando", "escolher", "nada_encontrado", "falhou"};
-const char* const kDestaque[] = {"ambar", "violeta"};
+const char* const kCena[] = {"claro", "cinema", "noite"};
 const char* const kCiclo[] = {"parado", "pendente", "confirmado", "falhou"};
 const char* const kErro[] = {nullptr, "json_invalido", "versao", "tipo_desconhecido", "aparelho_desconhecido", "controle_desconhecido", "valor_fora_da_faixa", "aparelho_sem_sinal", "sem_conexao", "limitado", "so_no_principal", "campo_invalido"};
-const char* const kIntencaoTipo[] = {"definir", "apagar_tudo", "silenciar", "fechar_toque", "testar_campainha", "escolher_campainha", "aprender_campainha", "salvar_regra_toque", "permitir_foto", "criar_comodo", "renomear_comodo", "apagar_comodo", "organizar", "configurar_painel", "definir_silencio", "atualizar_aparelhos", "tentar_de_novo", "mostrar_codigo_pareamento", "definir_reserva", "remover_painel", "modo_diagnostico", "abrir_portal", "fechar_portal", "apagar_configuracao", "salvar_deck", "buscar_cidade", "escolher_cidade", "definir_sensor", "ver_toque"};
+const char* const kIntencaoTipo[] = {"definir", "apagar_tudo", "silenciar", "fechar_toque", "testar_campainha", "escolher_campainha", "aprender_campainha", "salvar_regra_toque", "permitir_foto", "criar_comodo", "renomear_comodo", "apagar_comodo", "organizar", "configurar_painel", "definir_silencio", "atualizar_aparelhos", "tentar_de_novo", "mostrar_codigo_pareamento", "definir_reserva", "remover_painel", "modo_diagnostico", "abrir_portal", "fechar_portal", "apagar_configuracao", "salvar_deck", "buscar_cidade", "escolher_cidade", "definir_sensor", "ver_toque", "aplicar_cena"};
 template <class E, size_t N>
 bool achar(const char* const (&t)[N], const char* s, E& e) {
   if (!s) return false;
@@ -239,6 +240,10 @@ void por(JsonObject o, const ClimaUi& c) {
   o["valido"] = c.valido;
   o["cidade"] = c.cidade;
   if (c.valido) { o["graus"] = c.graus; o["ceu"] = nome(c.ceu); o["dia"] = c.dia; }
+  if (c.valido && !c.dias.empty()) {
+    JsonArray ds = o["dias"].to<JsonArray>();
+    for (auto& x : c.dias) { JsonObject j = ds.add<JsonObject>(); j["semana"] = x.semana; j["min"] = x.minima; j["max"] = x.maxima; j["ceu"] = nome(x.ceu); }
+  }
   o["busca"] = nome(c.busca);
   JsonArray v = o["cidades"].to<JsonArray>();
   for (auto& x : c.cidades) { JsonObject j = v.add<JsonObject>(); j["nome"] = x.nome; j["regiao"] = x.regiao; }
@@ -252,6 +257,14 @@ void ler(JsonObjectConst o, ClimaUi& c) {
   achar(kCeu, o["ceu"], c.ceu);
   c.dia = o["dia"] | true;
   achar(kBuscaCidade, o["busca"], c.busca);
+  for (JsonObjectConst j : o["dias"].as<JsonArrayConst>()) {
+    ClimaUi::Dia x;
+    x.semana = std::clamp(j["semana"] | 0, 0, 6);
+    x.minima = j["min"] | 0;
+    x.maxima = j["max"] | 0;
+    achar(kCeu, j["ceu"], x.ceu);
+    c.dias.push_back(x);
+  }
   for (JsonObjectConst j : o["cidades"].as<JsonArrayConst>()) c.cidades.push_back({j["nome"] | "", j["regiao"] | ""});
 }
 
@@ -279,7 +292,7 @@ void por(JsonObject o, const Aviso& a) {
   o["tipo"] = nome(a.tipo);
   JsonObject d = o["dados"].to<JsonObject>();
   if (a.tipo == TipoAviso::FicouSemConexao) { d["de_ms"] = a.de_ms; d["ate_ms"] = a.ate_ms; }
-  if (a.tipo == TipoAviso::GrupoParcial) { d["ok"] = a.ok; d["total"] = a.total; d["nome"] = a.nome; }
+  if (a.tipo == TipoAviso::GrupoParcial) { d["ok"] = a.ok; d["total"] = a.total; d["nome"] = a.nome; if (a.cena) d["cena"] = kCena[(int)*a.cena]; }
   if (a.tipo == TipoAviso::Limitado) d["segundos"] = a.segundos;
   if (a.tipo == TipoAviso::SemPrincipal) d["nome"] = a.nome;
 }
@@ -293,6 +306,7 @@ bool ler(JsonObjectConst o, Aviso& a) {
   a.total = d["total"] | 0;
   a.segundos = d["segundos"] | 0;
   a.nome = d["nome"] | "";
+  if (Cena x; achar(kCena, d["cena"], x)) a.cena = x;
   return true;
 }
 
@@ -347,7 +361,7 @@ std::string estado_para_json(const EstadoUi& e) {
   g["fuso_min"] = e.painel_cfg.fuso_min;
   g["reduzir_animacoes"] = e.painel_cfg.reduzir_animacoes;
   g["transicoes_simples"] = e.painel_cfg.transicoes_simples;
-  g["destaque"] = kDestaque[(int)e.painel_cfg.destaque];
+  g["noite"] = e.painel_cfg.noite;
   JsonObject s = g["silencio"].to<JsonObject>();
   s["ativo"] = e.painel_cfg.silencio.ativo;
   s["de"] = e.painel_cfg.silencio.de;
@@ -400,7 +414,7 @@ Erro ler_intencao(JsonObjectConst o, Intencao& i) {
   opc(o["fuso_min"], i.fuso_min);
   opc(o["reduzir_animacoes"], i.reduzir_animacoes);
   opc(o["transicoes_simples"], i.transicoes_simples);
-  if (Destaque x; achar(kDestaque, o["destaque"], x)) i.destaque = x;
+  opc(o["noite"], i.noite);
   i.aparelho_id = o["aparelho_id"] | "";
   i.codigo = o["codigo"] | "";
   i.toque_id = o["toque_id"] | "";
@@ -437,6 +451,7 @@ Erro ler_intencao(JsonObjectConst o, Intencao& i) {
       i.ligado = o["ativo"] | false;
       break;
     case T::DefinirReserva: ok = exige(o, "painel_id", s) && o["reserva"].is<bool>(); i.ligado = o["reserva"] | false; break;
+    case T::AplicarCena: ok = o["comodo_id"].is<const char*>() && achar(kCena, o["cena"], i.cena); break;
     case T::BuscarCidade: ok = exige(o, "nome", s); break;
     case T::EscolherCidade: ok = o["indice"].is<int>(); i.indice = o["indice"] | -1; break;
     case T::SalvarDeck: {
@@ -480,7 +495,7 @@ std::string intencao_para_json(const Intencao& i) {
   por_opc(o, "fuso_min", i.fuso_min);
   por_opc(o, "reduzir_animacoes", i.reduzir_animacoes);
   por_opc(o, "transicoes_simples", i.transicoes_simples);
-  if (i.destaque) o["destaque"] = kDestaque[(int)*i.destaque];
+  por_opc(o, "noite", i.noite);
   if (i.valor) por_valor(o["valor"].to<JsonVariant>(), i.valor);
   if (i.alvo) por_valor(o["alvo"].to<JsonVariant>(), i.alvo);
   switch (i.tipo) {
@@ -490,6 +505,7 @@ std::string intencao_para_json(const Intencao& i) {
     case T::DefinirSilencio: o["ativo"] = i.ligado; o["de"] = i.de; o["ate"] = i.ate; break;
     case T::DefinirReserva: o["reserva"] = i.ligado; break;
     case T::DefinirSensor: o["aparelho_id"] = i.aparelho_id; break;
+    case T::AplicarCena: o["cena"] = kCena[(int)i.cena]; break;
     case T::EscolherCidade: o["indice"] = i.indice; break;
     case T::SalvarDeck: if (i.deck) por(o["deck"].to<JsonObject>(), *i.deck); break;
     case T::ModoDiagnostico: o["ativo"] = i.ligado; break;

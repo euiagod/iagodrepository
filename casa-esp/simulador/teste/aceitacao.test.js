@@ -11,18 +11,18 @@ test('T42 T44: telas alcançadas pelo dedo, tamanhos, sobreposição e textos in
   visitar('início');
   for (const s of ['Sala', 'Cozinha', 'Escritório']) assert.ok(m.tem(s));
   m.tocar('comodo/c1'); visitar('cômodo');
-  m.tocar('aparelho/tuya:falso-luz-1/switch_led/detalhes'); assert.equal(m.tela.tela, 'aparelho'); assert.ok(m.tem('Intensidade')); visitar('aparelho');
+  m.tocar('aparelho/tuya:falso-luz-1/switch_led/detalhes'); assert.equal(m.tela.tela, 'aparelho'); assert.ok(m.tem('50%')); visitar('luz'); m.tocar('mais'); assert.ok(m.tem('Intensidade')); visitar('aparelho'); m.tocar('voltar');
   m.ir('voltar', 'voltar', 'deck/painel'); m.assentar(); assert.equal(m.tela.deck, 'painel'); visitar('deck');
-  m.tocar('bloco/0-1'); assert.equal(m.tela.tela, 'escolher_bloco'); visitar('escolher bloco');
+  m.tocar('bloco/1-0'); assert.equal(m.tela.tela, 'escolher_bloco'); visitar('escolher bloco');
   m.tocar('bloco_aparelho/tuya:falso-luz-2/switch_led'); assert.ok(m.tem('Abajur')); visitar('deck com aparelho');
-  m.tocar('bloco/0-1'); m.avancar(4000); assert.equal(m.e.aparelhos.find((a) => a.id === 'tuya:falso-luz-2').controles[0].confirmado, true);
+  m.tocar('bloco/1-0'); m.avancar(4000); assert.equal(m.e.aparelhos.find((a) => a.id === 'tuya:falso-luz-2').controles[0].confirmado, true);
   m.tocar('deck/casa');
-  m.tocar('campainha'); assert.ok(m.tem('Nenhum toque desde que o painel foi ligado.')); visitar('sem toques'); m.tocar('voltar');
+  m.tocar('campainha'); assert.ok(m.tem('Nenhum toque desde que o painel foi ligado.')); visitar('sem toques'); m.tocar('deck/casa');
   m.tocar('apagar_tudo'); assert.ok(m.tela.dialogo); assert.ok(m.tem('Desligar 5 aparelhos?')); visitar('diálogo'); m.tocar('dialogo_nao');
   m.tocar('ajustes'); visitar('ajustes');
   for (const [id, dentro] of [
     ['ajuste/casa', [['novo_comodo'], ['comodo_cfg/c1'], ['organizar/tuya:falso-luz-1']]],
-    ['ajuste/campainha', [['escolher']]], ['ajuste/decks', [['bloco_cfg/painel/0-1'], ['bloco_cfg/painel/2-2']]], ['ajuste/clima', []],
+    ['ajuste/campainha', [['escolher']]], ['ajuste/decks', [['bloco_cfg/painel/1-0']]], ['ajuste/clima', []],
     ['ajuste/painel', []], ['ajuste/outros', []], ['ajuste/diagnostico', []]]) {
     m.tocar(id); visitar(id);
     for (const [f] of dentro) { m.tocar(f); visitar(id + ' > ' + f); m.tocar('voltar'); }
@@ -35,7 +35,7 @@ test('T42 T44: campainha, foto, repouso, chave e configuração', async () => {
   const m = await criar();
   m.cenario({ tipo: 'foto', comportamento: 'pronta_apos_ms', ms: 4000 });
   m.cenario({ tipo: 'tocar', via: 'direto' }); m.avancar(200);
-  assert.equal(m.tela.tela, 'campainha'); assert.ok(m.tem('Alguém tocou')); assert.ok(m.tem('Buscando foto')); conferir(m, 'tocou');
+  assert.equal(m.tela.tela, 'campainha'); assert.ok(m.tem('Alguém na porta')); assert.ok(m.tem('Buscando foto')); conferir(m, 'tocou');
   assert.ok(m.x.sons >= 1);
   m.avancar(9000); assert.equal(m.e.campainha.toque.foto.estado, 'pronta'); conferir(m, 'com foto');
   m.tocar('silenciar'); conferir(m, 'silenciado'); m.tocar('fechar'); assert.equal(m.tela.tela, 'inicio');
@@ -45,7 +45,7 @@ test('T42 T44: campainha, foto, repouso, chave e configuração', async () => {
     m.cenario({ tipo: 'foto', comportamento: c }); m.avancar(15000); m.cenario({ tipo: 'tocar', via: 'direto' }); m.avancar(58000);
     assert.ok(m.tem(texto), `${c}: ${m.textos}`); conferir(m, 'foto ' + c); m.tocar('fechar');
   }
-  m.avancar(70000); assert.equal(m.tela.tela, 'repouso'); assert.match(m.textos[0], /^\d\d:\d\d$/); conferir(m, 'repouso');
+  m.avancar(70000); assert.equal(m.tela.tela, 'repouso'); assert.ok(m.textos.some((t) => /^\d\d:\d\d$/.test(t))); assert.ok(m.tem('dezembro')); conferir(m, 'repouso');
   m.c.toque(0, 240, 160); m.cenario({ tipo: 'chave', situacao: 'invalida' }); m.avancar(20000);
   assert.equal(m.tela.tela, 'chave'); conferir(m, 'chave recusada');
   m.tocar('agora_nao'); assert.equal(m.tela.tela, 'inicio'); assert.ok(m.tem('Chave da Tuya recusada')); conferir(m, 'aviso fixo');
@@ -67,7 +67,7 @@ test('T44: avisos de conexão e estados do cartão', async () => {
   m.tocar('comodo/c1');
   const cartao = () => m.alvo('aparelho/tuya:falso-luz-2/switch_led').texto;
   assert.match(cartao(), /Desligada/);
-  m.tocar('aparelho/tuya:falso-luz-2/switch_led'); assert.match(cartao(), /Ligando…/); m.avancar(4000); assert.match(cartao(), /Ligada/);
+  m.tocar('aparelho/tuya:falso-luz-2/switch_led'); assert.match(cartao(), /Ligando…/); m.avancar(4000); assert.match(cartao(), /20%/);  // ligada: o cartão mostra a intensidade
   m.cenario({ tipo: 'comando', comportamento: 'erro' }); m.tocar('aparelho/tuya:falso-luz-2/switch_led'); m.avancar(3000); assert.match(cartao(), /Não deu certo/); conferir(m, 'falhou'); m.avancar(6000);
   m.cenario({ tipo: 'comando', comportamento: 'aceita_mas_nao_executa' }); m.tocar('aparelho/tuya:falso-luz-2/switch_led'); m.avancar(8000); assert.match(cartao(), /Não consegui confirmar/); conferir(m, 'sem confirmação', true);
   m.cenario({ tipo: 'comando', comportamento: 'normal' });
@@ -77,7 +77,7 @@ test('T44: avisos de conexão e estados do cartão', async () => {
   m.cenario({ tipo: 'aparelho', aparelho_id: 'falso-luz-2', online: false }); assert.match(cartao(), /Sem sinal/);
   m.cenario({ tipo: 'rede', internet: false }); m.avancar(50000); assert.ok(m.tem('Sem internet. Os botões não vão funcionar.')); conferir(m, 'sem internet');
   m.tocar('aparelho/tuya:falso-luz-1/switch_led'); assert.equal(m.tela.aviso, 'Sem conexão. Nada foi enviado.');
-  m.ir('voltar', 'deck/painel'); conferir(m, 'deck com aviso'); m.tocar('bloco/2-2'); assert.ok(m.tela.aviso || m.tela.dialogo); if (m.tela.dialogo) m.tocar('dialogo_nao'); m.tocar('deck/casa');
+  m.ir('voltar', 'deck/painel'); conferir(m, 'deck com aviso'); m.ir('deck/casa', 'apagar_tudo'); assert.ok(m.tela.aviso || m.tela.dialogo); if (m.tela.dialogo) m.tocar('dialogo_nao');
   m.cenario({ tipo: 'rede', wifi: false }); m.avancar(30000); assert.ok(m.tem('Sem Wi-Fi. Tentando de novo.')); conferir(m, 'sem wifi');
   m.cenario({ tipo: 'rede', wifi: true, internet: true }); m.avancar(90000); assert.equal(m.e.conexao.estado, 'pronto');
 });
@@ -103,11 +103,11 @@ test('T12: arrastar a intensidade manda um comando só, ao soltar', async () => 
   const m = await criar(); m.ir('comodo/c1', 'aparelho/tuya:falso-luz-1/switch_led/detalhes');
   const a = m.alvo('faixa/bright_value'), antes = m.x.pedidos.comando;
   m.assentar();
-  const no = (g) => [Math.round(a.x + a.l / 2 + 110 * Math.cos(g * Math.PI / 180)), Math.round(a.y + a.a / 2 + 110 * Math.sin(g * Math.PI / 180))];  // o arco vai de 135° a 405°
-  m.c.p[0].dedo(...no(270), true); m.avancar(60);
-  for (let k = 0; k <= 20; k++) { m.c.p[0].dedo(...no(270 + k * 4), true); m.avancar(40); }
+  const no = (v) => [a.x + (a.l >> 1), Math.round(a.y + a.a * (1 - v / 100))];  // embaixo 0, em cima 100
+  m.c.p[0].dedo(...no(40), true); m.avancar(60);
+  for (let k = 0; k <= 20; k++) { m.c.p[0].dedo(...no(40 + k * 2), true); m.avancar(40); }
   assert.equal(m.x.pedidos.comando, antes, 'nada sai enquanto arrasta');
-  m.c.p[0].dedo(...no(350), false); m.avancar(4000);
+  m.c.p[0].dedo(...no(80), false); m.avancar(4000);
   assert.equal(m.x.pedidos.comando, antes + 1);
   const c = m.e.aparelhos.find((k) => k.id === 'tuya:falso-luz-1').controles.find((k) => k.codigo === 'bright_value');
   assert.ok(c.confirmado > 500 && c.confirmado <= c.max, 'valor ' + c.confirmado);
@@ -121,9 +121,9 @@ test('T43: o primeiro toque só acorda', async () => {
   m.tocar('comodo/c1'); assert.equal(m.tela.tela, 'comodo');
 });
 test('campainha passa na frente de qualquer deck, diálogo ou repouso, e devolve a tela', async () => {
-  const m = await criar(); m.ir('deck/painel', 'bloco/2-2'); assert.ok(m.tela.dialogo);
+  const m = await criar(); m.tocar('apagar_tudo'); assert.ok(m.tela.dialogo);
   m.cenario({ tipo: 'tocar', via: 'direto' }); m.avancar(200); assert.equal(m.tela.tela, 'campainha'); assert.ok(m.tela.alvos.every((a) => ['fechar', 'silenciar'].includes(a.id)));
-  m.tocar('fechar'); assert.equal(m.tela.tela, 'inicio'); assert.equal(m.tela.deck, 'painel'); assert.equal(m.tela.dialogo, false);
+  m.tocar('fechar'); assert.equal(m.tela.tela, 'inicio'); assert.equal(m.tela.deck, 'casa'); assert.equal(m.tela.dialogo, false); m.tocar('deck/painel');
   m.avancar(65000); assert.equal(m.tela.tela, 'repouso'); m.cenario({ tipo: 'tocar', via: 'direto' }); m.avancar(200); assert.equal(m.tela.tela, 'campainha');
 });
 test('T32 pela tela: ensinar o toque', async () => {
@@ -136,19 +136,21 @@ test('T32 pela tela: ensinar o toque', async () => {
 test('sensor, fita RGB e luz simples: só o que o aparelho declarou', async () => {
   const m = await criar(); m.cenario({ tipo: 'casa', nome: 'sensores' }); m.avancar(45000);
   assert.ok(!m.tem('21,5'), 'sem escolha, sem temperatura');
-  m.ir('ajustes', 'ajuste/casa', 'comodo_cfg/c1', 'sensor/tuya:falso-termometro'); conferir(m, 'escolher sensor'); m.ir('voltar', 'voltar', 'voltar');
+  m.ir('ajustes', 'ajuste/casa', 'comodo_cfg/c1', 'sensor/tuya:falso-termometro'); conferir(m, 'escolher sensor'); m.ir('voltar', 'voltar', 'deck/casa');
   m.assentar(); assert.ok(m.tem('21,5°')); conferir(m, 'início com temperatura');
   m.ir('comodo/c1', 'aparelho/tuya:falso-termometro'); m.assentar(); for (const t of ['Umidade', '58%', 'Bateria', '76%', '21,5', '°C']) assert.ok(m.tem(t), t); conferir(m, 'sensor'); m.tocar('voltar');
-  m.tocar('aparelho/tuya:falso-fita/switch_led/detalhes'); m.tocar('cor/colour_data/120'); m.avancar(4000);
-  assert.equal(m.e.aparelhos.find((a) => a.id === 'tuya:falso-fita').luz.h, 120); conferir(m, 'fita');
-  m.ir('voltar', 'voltar', 'comodo/c2', 'aparelho/tuya:falso-simples/switch_led/detalhes');
-  assert.ok(!m.tela.alvos.some((a) => /faixa|cor|opcao/.test(a.id))); conferir(m, 'luz simples');
+  m.tocar('aparelho/tuya:falso-fita/switch_led/detalhes'); m.tocar('cor/colour_data/135'); m.avancar(4000);
+  assert.equal(m.e.aparelhos.find((a) => a.id === 'tuya:falso-fita').luz.h, 135); conferir(m, 'fita');
+  m.ir('voltar', 'voltar', 'comodo/c2'); m.assentar(); assert.ok(m.alvo('aparelho/tuya:falso-simples/switch_led'));
+  assert.ok(!m.alvo('aparelho/tuya:falso-simples/switch_led/detalhes'), 'só liga e desliga: não há o que ajustar'); conferir(m, 'luz simples');
 });
 test('clima: escolhido pela pessoa, com crédito; velho some', async () => {
   const m = await criar(); assert.equal(m.x.pedidos.clima, 0);
   m.c.p[0].intencao({ tipo: 'buscar_cidade', nome: 'Cidade Falsa' }); m.avancar(1000);
   assert.equal(m.tela.tela, 'clima'); conferir(m, 'cidades'); m.tocar('cidade/0'); m.avancar(1000); m.tocar('voltar');
-  m.assentar(); assert.ok(m.tem('23°') && m.tem('Nuvens')); conferir(m, 'início com clima'); m.tocar('deck/painel'); conferir(m, 'deck com clima'); m.tocar('deck/casa'); m.ir('ajustes', 'ajuste/clima');
+  m.assentar(); assert.ok(m.tem('23°')); conferir(m, 'início com clima'); m.tocar('deck/painel'); conferir(m, 'deck com clima');
+  for (const t of ['Cidade Falsa', 'Dom', '30°']) assert.ok(m.tem(t), 'previsão: ' + m.textos);
+  m.cenario({ tipo: 'clima', comportamento: 'sem_previsao' }); m.avancar(3600e3); m.c.toque(0, 470, 5); m.assentar(); assert.ok(m.tem('Nuvens') && m.tem('23°') && !m.tem('30°'), 'sem previsão, só o tempo de agora: ' + m.textos); conferir(m, 'sem previsão'); m.cenario({ tipo: 'clima', comportamento: 'normal' }); m.tocar('deck/casa'); m.ir('ajustes', 'ajuste/clima');
   m.c.arrastar(0, [474, 280], [474, 60]); m.avancar(500); assert.ok(m.tem('Open-Meteo.com')); 
   const antes = m.x.agora_ms; m.cenario({ tipo: 'clima', comportamento: 'falha' }); m.avancar(3 * 3600e3); assert.ok(m.x.agora_ms - antes >= 3 * 3600e3); m.c.toque(0, 240, 160); assert.ok(!m.tem('23°'));
 });
@@ -173,5 +175,5 @@ test('consentimento da foto, toque de teste e casa vazia', async () => {
   const n = m.x.pedidos.alocar; m.cenario({ tipo: 'tocar', via: 'direto' }); m.avancar(3000); assert.ok(m.tem('Fotos estão desligadas neste sistema.')); assert.equal(m.x.pedidos.alocar, n); m.tocar('fechar');
   m.tocar('foto'); m.tocar('dialogo_sim'); assert.equal(m.e.campainha.foto_permitida, true);
   m.tocar('testar'); m.assentar(); assert.ok(m.tem('Teste')); conferir(m, 'teste'); m.tocar('fechar');
-  m.cenario({ tipo: 'casa', nome: 'vazia' }); m.ir('voltar', 'voltar'); m.avancar(30000); assert.ok(m.tem('Nenhum aparelho nesta conta.'), String(m.textos)); conferir(m, 'vazia');
+  m.cenario({ tipo: 'casa', nome: 'vazia' }); m.ir('voltar', 'deck/casa'); m.avancar(30000); assert.ok(m.tem('Nenhum aparelho nesta conta.'), String(m.textos)); conferir(m, 'vazia');
 });

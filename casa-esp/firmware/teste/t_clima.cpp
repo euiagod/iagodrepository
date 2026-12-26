@@ -10,7 +10,7 @@ Erro mandar(PainelFalso& p, const char* j) { Intencao i; Erro e = ler_intencao(j
 }
 TEST_CASE("open-meteo: enderecos e respostas reais, vazias e com erro") {
   CHECK(openmeteo::url_busca("São José&x=1") == "https://geocoding-api.open-meteo.com/v1/search?count=6&language=pt&format=json&name=S%C3%A3o%20Jos%C3%A9%26x%3D1");
-  CHECK(openmeteo::url_agora(-23.96083, 1).find("latitude=-23.96&longitude=1.00&current=temperature_2m,weather_code,is_day&timeformat=unixtime") != std::string::npos);
+  CHECK(openmeteo::url_agora(-23.96083, 1).find("latitude=-23.96&longitude=1.00&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5&timeformat=unixtime") != std::string::npos);
   openmeteo::Agora a;
   CHECK(openmeteo::ler_agora(resp(R"({"latitude":38.746044,"longitude":-9.175565,"timezone":"GMT","current_units":{"temperature_2m":"°C"},"current":{"time":1798262100,"interval":900,"temperature_2m":7.7,"weather_code":0,"is_day":0}})"), a));
   CHECK(a.graus == doctest::Approx(7.7)); CHECK_FALSE(a.dia); CHECK(a.quando_s == 1798262100);
@@ -62,7 +62,7 @@ TEST_CASE("clima: o secundario recebe do principal e nao pede sozinho") {
   CHECK(mandar(s, R"({"v":1,"tipo":"buscar_cidade","nome":"Cidade Falsa"})") == Erro::Nenhum); anda(1500);
   REQUIRE(s.e().clima.cidades.size() == 3);
   CHECK(mandar(s, R"({"v":1,"tipo":"escolher_cidade","indice":0})") == Erro::Nenhum); anda(1500);
-  CHECK(s.e().clima.valido); CHECK(s.e().clima.graus == 23); CHECK(s.nuvem.cont.clima == 0);
+  CHECK(s.e().clima.valido); CHECK(s.e().clima.graus == 23); CHECK(s.e().clima.dias.size() == 5); CHECK(s.nuvem.cont.clima == 0);
 }
 TEST_CASE("ciclo do comando: parado, pendente, confirmado, parado; e falhou") {
   PainelFalso p; p.avancar(30000);
@@ -92,19 +92,32 @@ TEST_CASE("brilho so quando o aparelho informa; ajustes de movimento guardados")
   CHECK(j.find("\"reduzir_animacoes\":true") != std::string::npos);
   CHECK(j.find("\"brilho_pct\"") != std::string::npos);
 }
-TEST_CASE("cor de destaque: escolhida, guardada e no contrato") {
-  PainelFalso p;
-  p.avancar(1000);
-  CHECK(p.e().painel_cfg.destaque == Destaque::Ambar);
-  CHECK(mandar(p, R"({"v":1,"tipo":"configurar_painel","destaque":"violeta"})") == Erro::Nenhum);
-  CHECK(mandar(p, R"({"v":1,"tipo":"configurar_painel","destaque":"nao_existe","brilho":60})") == Erro::Nenhum);  // nome estranho: ignora
-  p.reiniciar();
-  CHECK(p.e().painel_cfg.destaque == Destaque::Violeta);
-  CHECK(p.e().painel_cfg.brilho == 60);
-  CHECK(estado_para_json(p.e()).find("\"destaque\":\"violeta\"") != std::string::npos);
-  Intencao i, volta;
-  i.tipo = Intencao::Tipo::ConfigurarPainel;
-  i.destaque = Destaque::Ambar;
-  CHECK(ler_intencao(intencao_para_json(i), volta) == Erro::Nenhum);
-  CHECK(volta.destaque == Destaque::Ambar);
+TEST_CASE("aparencia noturna: das 20h as 6h, guardada, e so com hora certa") {
+  PainelCfg c;  // Brasília
+  const int64_t h = 3600000;
+  CHECK(de_noite(c, 23 * h)); CHECK_FALSE(de_noite(c, 23 * h - 60000)); CHECK(de_noite(c, 9 * h - 60000)); CHECK_FALSE(de_noite(c, 9 * h));
+  CHECK_FALSE(de_noite(c, 0)); c.noite = false; CHECK_FALSE(de_noite(c, 23 * h));
+  PainelFalso p; p.avancar(1000); CHECK(p.e().painel_cfg.noite);
+  CHECK(mandar(p, R"({"v":1,"tipo":"configurar_painel","noite":false})") == Erro::Nenhum);
+  p.reiniciar(); CHECK_FALSE(p.e().painel_cfg.noite);
+  CHECK(estado_para_json(p.e()).find("\"noite\":false") != std::string::npos);
+  Intencao i, volta; i.tipo = Intencao::Tipo::ConfigurarPainel; i.noite = true;
+  CHECK(ler_intencao(intencao_para_json(i), volta) == Erro::Nenhum); CHECK(volta.noite == true);
+}
+TEST_CASE("previsao: dias no fuso da cidade; sem ela o clima de agora continua") {
+  openmeteo::Agora a;
+  // 26/12/2026 (sábado) à meia-noite de Brasília = 1798254000
+  CHECK(openmeteo::ler_agora(resp(R"({"utc_offset_seconds":-10800,"current":{"time":1798262100,"temperature_2m":24,"weather_code":2,"is_day":1},"daily":{"time":[1798254000,1798340400,1798426800],"weather_code":[2,null,61],"temperature_2m_max":[28.4,30,26],"temperature_2m_min":[18.6,20,18]}})"), a));
+  REQUIRE(a.dias.size() == 2); CHECK((a.dias[0].dia + 4) % 7 == 6); CHECK((a.dias[1].dia + 4) % 7 == 1);
+  CHECK(openmeteo::ler_agora(resp(R"({"utc_offset_seconds":32400,"current":{"time":1798262100,"temperature_2m":4,"weather_code":2},"daily":{"time":[1798210800],"weather_code":[2],"temperature_2m_max":[8],"temperature_2m_min":[1]}})"), a));
+  REQUIRE(a.dias.size() == 1); CHECK((a.dias[0].dia + 4) % 7 == 6);  // a leste, meia-noite cai no dia anterior em UTC
+  CHECK(openmeteo::ler_agora(resp(R"({"current":{"time":1,"temperature_2m":4,"weather_code":2},"daily":{"time":"x"}})"), a)); CHECK(a.dias.empty());
+  PainelFalso p; p.avancar(30000);
+  mandar(p, R"({"v":1,"tipo":"buscar_cidade","nome":"Cidade Falsa"})"); p.avancar(1000);
+  mandar(p, R"({"v":1,"tipo":"escolher_cidade","indice":0})"); p.avancar(1000);
+  REQUIRE(p.e().clima.dias.size() == 5); CHECK(p.e().clima.dias[0].maxima == 28); CHECK(p.e().clima.dias[0].minima == 19);
+  for (size_t k = 1; k < 5; ++k) CHECK(p.e().clima.dias[k].semana == (p.e().clima.dias[k - 1].semana + 1) % 7);
+  CHECK(estado_para_json(p.e()).find("\"dias\":[{\"semana\"") != std::string::npos);
+  p.cenario(R"({"tipo":"clima","comportamento":"sem_previsao"})"); p.avancar(1900000, 100);
+  CHECK(p.e().clima.valido); CHECK(p.e().clima.dias.empty());
 }

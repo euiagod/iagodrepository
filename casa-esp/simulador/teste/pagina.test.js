@@ -33,10 +33,10 @@ test('T46: página sem rede, dedo, dois painéis e cenários', { timeout: 120000
   await botao('Campainha', 'Tocar sem foto (dormindo)'); await pg.evaluate(() => casa.avancar(47000)); await foto('sem-foto'); await toca('fechar');
   await toca('ajustes'); await foto('ajustes');
   for (const [k, id] of Object.entries({ casa: 'ajuste/casa', campainha: 'ajuste/campainha', decks: 'ajuste/decks' })) { await toca(id); await foto('ajuste-' + k); await toca('voltar'); }
-  await pg.evaluate(() => casa.avancar(70000)); assert.equal(await pg.evaluate(() => casa.tela().tela), 'repouso'); await foto('repouso');
+  await toca('deck/casa'); await pg.evaluate(() => casa.avancar(70000)); assert.equal(await pg.evaluate(() => casa.tela().tela), 'repouso'); await foto('repouso');
   await pg.evaluate(() => { casa.toque(240, 160); casa.cenario({ tipo: 'casa', nome: 'sensores' }); casa.avancar(45000); casa.intencao({ tipo: 'definir_sensor', comodo_id: 'c1', aparelho_id: 'tuya:falso-termometro' }); casa.intencao({ tipo: 'buscar_cidade', nome: 'Cidade Falsa' }); casa.avancar(500); });
   await foto('cidades'); await toca('cidade/0'); await pg.evaluate(() => casa.avancar(1000)); await toca('voltar'); await foto('inicio-temperatura');
-  await toca('comodo/c1'); await foto('comodo-sensor'); await pg.evaluate(() => casa.arrastar([420, 160], [120, 160])); await foto('comodo-pagina-2'); await toca('aparelho/tuya:falso-fita/switch_led/detalhes'); await foto('fita-cor'); await toca('opcao/work_mode/white'); await pg.evaluate(() => casa.avancar(4000)); await foto('fita-branco'); await toca('voltar'); await toca('voltar'); await toca('deck/painel'); await foto('deck-clima');
+  await toca('comodo/c1'); await foto('comodo-sensor'); await pg.evaluate(() => casa.arrastar([420, 160], [120, 160])); await foto('comodo-pagina-2'); await toca('aparelho/tuya:falso-fita/switch_led/detalhes'); await foto('fita-cor'); await toca('cor/colour_data/branco'); await pg.evaluate(() => casa.avancar(4000)); await foto('fita-branco'); await toca('voltar'); await toca('voltar'); await toca('deck/painel'); await foto('deck-clima');
   await botao('Conexão', 'Chave vencida'); await pg.evaluate(() => casa.avancar(20000)); await foto('chave');
   await botao('Painéis', 'Dois em sincronia'); await pg.waitForFunction(() => casa.pronto && document.querySelectorAll('canvas').length === 2);
   await pg.evaluate(() => { casa.avancar(25000); casa.cenario({ tipo: 'tocar', via: 'direto' }); casa.avancar(9000); });

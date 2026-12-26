@@ -71,6 +71,15 @@ std::string data(int64_t e, int fuso) {
   dia_mes(d, dia, mes);
   return std::string(sem[d % 7]) + ", " + std::to_string(dia) + " " + ms[mes - 1];
 }
+std::string data_longa(int64_t e, int fuso) {
+  if (e <= 0) return "";
+  static const char* const sem[] = {"quinta-feira", "sexta-feira", "sábado", "domingo", "segunda-feira", "terça-feira", "quarta-feira"};
+  static const char* const ms[] = {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"};
+  int64_t d = (e / 60000 + fuso) / 1440;
+  unsigned dia, mes;
+  dia_mes(d, dia, mes);
+  return std::string(sem[d % 7]) + ", " + std::to_string(dia) + " de " + ms[mes - 1];
+}
 std::string ha(int s) {
   if (s < 5) return "agora";
   if (s < 60) return "há " + std::to_string(s) + " s";
@@ -92,7 +101,12 @@ std::string aviso(const EstadoUi& e, const Aviso& a) {
       return "Fiquei sem conexão das " + hora(a.de_ms, f) + " às " + hora(a.ate_ms, f) + ". Toques nesse período podem não ter aparecido.";
     }
     case TipoAviso::NaoSalvou: return "Não consegui guardar uma mudança. Ela some se o painel desligar.";
-    case TipoAviso::GrupoParcial: return "Desliguei " + std::to_string(a.ok) + " de " + std::to_string(a.total) + (a.nome.empty() ? ". Confira os que faltam." : ". Faltou: " + a.nome + (a.total - a.ok > 1 ? " e mais " + std::to_string(a.total - a.ok - 1) : "") + ".");
+    case TipoAviso::GrupoParcial:
+      if (a.cena) {
+        static const char* const cs[] = {"Claro", "Cinema", "Noite"};
+        return std::string("Cena ") + cs[(int)*a.cena] + ": " + std::to_string(a.ok) + " de " + std::to_string(a.total) + (a.total == 1 ? " luz" : " luzes") + (a.nome.empty() ? "." : ". Faltou: " + a.nome + (a.total - a.ok > 1 ? " e mais " + std::to_string(a.total - a.ok - 1) : "") + ".");
+      }
+      return "Desliguei " + std::to_string(a.ok) + " de " + std::to_string(a.total) + (a.nome.empty() ? ". Confira os que faltam." : ". Faltou: " + a.nome + (a.total - a.ok > 1 ? " e mais " + std::to_string(a.total - a.ok - 1) : "") + ".");
   }
   return "";
 }
@@ -135,7 +149,7 @@ std::string comodo(const ComodoUi& c, int n, bool duvida, bool curto) {
   if (c.ligados) s = std::to_string(c.ligados) + (c.ligados == 1 ? " ligado" : " ligados");
   else if (!n) s = "Vazio";
   else if (c.desconhecidos) s = "—";
-  else if (c.sem_sinal < n) s = "Tudo desligado";
+  else if (c.sem_sinal < n) s = "Apagado";
   if (duvida && !s.empty() && s != "—" && n) s += curto ? "?" : " · pode ter mudado";
   if (c.sem_sinal) s += (s.empty() ? "" : "\n") + std::to_string(c.sem_sinal) + " sem sinal";
   return s;

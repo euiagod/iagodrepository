@@ -61,7 +61,7 @@ Erro Nucleo::Interno::apagar_tudo(const std::optional<std::string>& comodo) {
     if (e != Erro::Nenhum) impede = e;
     for (auto* c : interruptores(*achar(x))) {
       if (c->confirmado != Valor(true)) continue;
-      g.itens[{x, c->codigo}] = e == Erro::Nenhum ? 0 : 2;  // fonte fora do ar conta como falha
+      g.itens[{x, c->codigo}] = {Valor(false), e == Erro::Nenhum ? 0 : 2};  // fonte fora do ar conta como falha
       if (e == Erro::Nenhum) alvos.push_back({x, c->codigo});
     }
   }
@@ -72,21 +72,65 @@ Erro Nucleo::Interno::apagar_tudo(const std::optional<std::string>& comodo) {
   return Erro::Nenhum;
 }
 
+Erro Nucleo::Interno::aplicar_cena(const std::string& comodo, Cena cena) {
+  auto luzes = luzes_da_cena(aparelhos, comodo);
+  if (luzes.empty()) return Erro::CampoInvalido;
+  if (eh_espelho()) return pn.com_servidor() ? Erro::Nenhum : Erro::SemConexao;
+  Grupo g;
+  g.cena = cena;
+  struct Alvo { std::string ap, cod; Valor v; };
+  std::vector<Alvo> alvos;
+  Erro impede = Erro::AparelhoSemSinal;  // só vale se nenhuma puder receber
+  bool alguma = false;
+  for (auto* a : luzes) {
+    auto* f = fonte(a->id);
+    Erro e = !a->online ? Erro::AparelhoSemSinal : f ? f->situacao() : Erro::SemConexao;
+    if (e != Erro::Nenhum) {  // conta como falha: a pessoa fica sabendo qual ficou de fora
+      if (e != Erro::AparelhoSemSinal) impede = e;
+      g.itens[{a->id, ""}] = {Valor(false), 2};
+      continue;
+    }
+    alguma = true;
+    for (auto& p : plano_cena(*a, cena)) {
+      auto& c = *p.controle;
+      const auto& tem = c.desejado ? c.desejado : c.confirmado;
+      if (tem && mesmo_valor(&c, *tem, p.valor)) {  // já está ou já vai: nenhum pedido a mais
+        if (c.desejado) g.itens[{a->id, c.codigo}] = {p.valor, 0};
+        continue;
+      }
+      g.itens[{a->id, c.codigo}] = {p.valor, 0};
+      alvos.push_back({a->id, c.codigo, p.valor});
+    }
+    g.itens.emplace(std::make_pair(a->id, std::string()), Grupo::Item{Valor(true), 1});  // a luz entra na conta mesmo sem nada a mudar
+  }
+  if (!alguma) return impede;
+  grupo = std::move(g);
+  grupo_aviso.reset();
+  for (auto& x : alvos) cmd.pedir(agora(), x.ap, x.cod, x.v);
+  avaliar_grupo();
+  return Erro::Nenhum;
+}
+
 void Nucleo::Interno::grupo_terminou(const std::string& ap, const std::string& cod, bool certo) {
   if (!grupo) return;
   auto it = grupo->itens.find({ap, cod});
-  if (it == grupo->itens.end() || it->second) return;
+  if (it == grupo->itens.end() || it->second.fim) return;
   Aparelho* a = achar(ap);
   const Controle* c = a ? achar_controle(*a, cod) : nullptr;
-  it->second = certo && c && c->confirmado == Valor(false) ? 1 : 2;
+  it->second.fim = certo && c && c->confirmado && mesmo_valor(c, *c->confirmado, it->second.quer) ? 1 : 2;
+  avaliar_grupo();
+}
+void Nucleo::Interno::avaliar_grupo() {
+  if (!grupo) return;
   std::map<std::string, bool> por_ap;  // a conta é por aparelho, não por tecla
   for (auto& [k, r] : grupo->itens) {
-    if (!r) return;
+    if (!r.fim) return;
     auto x = por_ap.emplace(k.first, true).first;
-    x->second = x->second && r == 1;
+    x->second = x->second && r.fim == 1;
   }
   Aviso v{};
   v.tipo = TipoAviso::GrupoParcial;
+  v.cena = grupo->cena;
   v.total = (int)por_ap.size();
   for (auto& [k, ok] : por_ap) {
     v.ok += ok;
@@ -120,6 +164,7 @@ Erro Nucleo::Interno::executar(const Intencao& i, bool pela_rede) {
   switch (i.tipo) {
     case T::Definir: return espelho ? repassar(definir(i)) : definir(i);
     case T::ApagarTudo: return espelho ? repassar(apagar_tudo(i.comodo_id)) : apagar_tudo(i.comodo_id);
+    case T::AplicarCena: return espelho ? repassar(aplicar_cena(*i.comodo_id, i.cena)) : aplicar_cena(*i.comodo_id, i.cena);
     case T::Silenciar: {
       bool ok = camp.silenciar(i.toque_id);
       if (espelho) { repassar(Erro::Nenhum); return ok ? Erro::Nenhum : Erro::CampoInvalido; }
@@ -175,7 +220,7 @@ Erro Nucleo::Interno::executar(const Intencao& i, bool pela_rede) {
       if (i.pede_foto) cfg.pede_foto = *i.pede_foto;
       if (i.reduzir_animacoes) cfg.reduzir_animacoes = *i.reduzir_animacoes;
       if (i.transicoes_simples) cfg.transicoes_simples = *i.transicoes_simples;
-      if (i.destaque) cfg.destaque = *i.destaque;
+      if (i.noite) cfg.noite = *i.noite;
       if (i.fuso_min) cfg.fuso_min = std::clamp(*i.fuso_min, -720, 840);
       salvar_painel();
       return Erro::Nenhum;

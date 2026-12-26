@@ -169,6 +169,13 @@ void NuvemFalsa::enviar(PedidoHttp p) {
     } else {
       JsonObject c = d["current"].to<JsonObject>();
       c["time"] = l_.epoch() / 1000 / 900 * 900; c["interval"] = 900; c["temperature_2m"] = graus_; c["weather_code"] = ceu_; c["is_day"] = 1;
+      d["utc_offset_seconds"] = -10800;
+      if (clima_ != "sem_previsao") {
+        int64_t dia = (l_.epoch() / 1000 - 10800) / 86400;
+        static const int ks[] = {2, 0, 61, 3, 95}, mx[] = {28, 30, 26, 27, 25}, mn[] = {19, 20, 18, 18, 17};
+        JsonObject p = d["daily"].to<JsonObject>();
+        for (int i = 0; i < 5; ++i) { p["time"].add((dia + i) * 86400 + 10800); p["weather_code"].add(ks[i]); p["temperature_2m_max"].add(mx[i] + 0.4); p["temperature_2m_min"].add(mn[i] - 0.3); }
+      }
     }
     bool rede = wifi_ && internet_ && clima_ != "falha";
     if (clima_ == "invalido") { d.clear(); d["error"] = true; d["reason"] = "falso"; }

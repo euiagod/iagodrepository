@@ -1,4 +1,6 @@
 // Um dedo de mentira para os testes: toca, rola, arrasta e confere a tela.
+// Medidas do visual atual: alvo de 48 px para cima (os menores que 56 estão em
+// PEQUENOS, e em docs/06), texto secundário de 14 px e principal de 16 px.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { Casa } = require('../src/casa.js');
@@ -20,7 +22,7 @@ class Mao {
   // Listas rolam para cima; páginas de cartões passam para o lado (e voltam, na última).
   passar(k = 0) {
     const antes = this.onde();
-    this.c.arrastar(this.i, [474, 250], [474, 130]); this.avancar(700);
+    this.c.arrastar(this.i, [474, 235], [474, 115]); this.avancar(700);
     if (this.onde() === antes) { this.c.arrastar(this.i, [420, 160], [120, 160]); this.assentar(); }
     if (this.onde() === antes && !k) for (let q = 0; q < 4; q++) { this.c.arrastar(this.i, [120, 160], [420, 160]); this.assentar(); }
   }
@@ -38,6 +40,7 @@ class Mao {
   ir(...ids) { for (const id of ids) this.tocar(id); }
 }
 const PERMITIDOS = /^[\n\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2026]*$/;
+const PEQUENOS = /^(deck\/|campainha$|ajustes$|cena\/|apagar_comodo$|voltar$|mais$|controle\/|.*\/detalhes$|nivel\/|cor\/|.*\/(menos|mais)$)/;
 function conferir(m, onde, cortaNome = false) {
   m.assentar();
   const t = m.tela;
@@ -46,7 +49,7 @@ function conferir(m, onde, cortaNome = false) {
   for (const a of vis) {
     assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.l <= 480 && a.y + a.a <= 320, `${onde}: ${a.id} fora da tela`);
     if (a.parcial) continue;
-    const min = a.principal ? 64 : 56;
+    const min = PEQUENOS.test(a.id) ? 48 : 56;
     assert.ok(a.l >= min && (a.a >= min || a.id.startsWith('faixa/')), `${onde}: ${a.id} tem ${a.l}x${a.a}, mínimo ${min}`);
   }
   for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
@@ -57,7 +60,7 @@ function conferir(m, onde, cortaNome = false) {
   }
   for (const s of t.textos) {
     assert.match(s.t, PERMITIDOS, `${onde}: letra sem desenho em "${s.t}"`);
-    assert.ok(s.fonte >= 18, `${onde}: letra pequena em "${s.t}"`);
+    assert.ok(s.fonte >= 14, `${onde}: letra pequena em "${s.t}"`);
     if (!cortaNome) assert.ok(!s.reticencias, `${onde}: texto cortado "${s.t}"`);
   }
 }

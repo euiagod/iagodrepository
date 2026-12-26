@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0d10">
+<meta name="theme-color" content="#000000">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'">
 <title>Simulador do painel da casa</title>
 <style>
-  :root { color-scheme: dark; --destaque: #ffb642; --fundo: #0b0d10; --peca: #171a1e; --linha: #2a2e33; --texto: #eef0f2; --fraco: #9aa0a8; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  :root { color-scheme: dark; --destaque: #0a84ff; --fundo: #000; --peca: #1c1c1e; --alta: #2c2c2e; --texto: #fff; --fraco: #98989f; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--fundo); color: var(--texto); min-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px; max-width: 1440px; margin: 0 auto; padding: 32px; align-items: center; min-height: 100dvh; }
@@ -16,21 +16,17 @@
   #paineis.dois figure { flex-basis: 560px; }
   figcaption { padding: 10px 4px 0; color: var(--fraco); font-size: 14px; text-align: center; }
   #paineis:not(.dois) figcaption { display: none; }
-  canvas { display: block; width: 100%; aspect-ratio: auto; border: 8px solid #1c1f23; border-radius: 22px; touch-action: none; cursor: pointer; box-shadow: 0 0 0 1px #2c3036, 0 30px 60px -30px #000; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  canvas { display: block; width: 100%; aspect-ratio: auto; border: 8px solid #1c1c1e; border-radius: 22px; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   aside { display: flex; flex-direction: column; gap: 22px; }
   h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.01em; }
   p { margin: 0; color: var(--fraco); font-size: 14px; }
   h2 { font-size: 13px; font-weight: 500; color: var(--fraco); margin: 0 0 8px; }
-  button { font: inherit; font-size: 14px; color: inherit; background: var(--peca); border: 1px solid var(--linha); border-radius: 12px; min-height: 44px; padding: 8px 14px; cursor: pointer; }
-  button:hover { border-color: #454b52; } button:active { background: #23272c; }
+  button { font: inherit; font-size: 14px; color: inherit; background: var(--peca); border: 0; border-radius: 22px; min-height: 44px; padding: 8px 14px; cursor: pointer; }
+  button:hover { background: var(--alta); } button:active { background: #3a3a3c; }
   button:focus-visible, summary:focus-visible, canvas:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
-  .cores { display: flex; gap: 8px; }
-  .cores button { flex: 1; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-  .cores i { width: 18px; height: 18px; border-radius: 50%; flex: none; }
-  button[aria-checked=true] { border-color: var(--destaque); }
   [role=tablist] { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -8px 10px; }
-  [role=tab] { background: none; border-color: transparent; color: var(--fraco); min-height: 40px; padding: 6px 10px; border-radius: 10px; }
-  [role=tab][aria-selected=true] { background: #23272c; color: var(--texto); }
+  [role=tab] { background: none; color: var(--fraco); min-height: 40px; padding: 6px 12px; }
+  [role=tab][aria-selected=true] { background: var(--alta); color: var(--texto); }
   [role=tabpanel] { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; min-height: 208px; }
   [role=tabpanel][hidden] { display: none; }
   details { font-size: 13px; color: var(--fraco); } summary { cursor: pointer; min-height: 32px; }
@@ -52,9 +48,6 @@
 <div id="paineis"></div>
 <aside>
   <header><h1>Painel da casa</h1><p>Toque e deslize como na parede. A casa é de mentira: nada aqui usa a internet.</p></header>
-  <section><h2 id="t-cor">Cor do que está ligado</h2><div class="cores" role="radiogroup" aria-labelledby="t-cor">
-    <button role="radio" data-cor="ambar"><i style="background:#ffb642"></i>Âmbar</button>
-    <button role="radio" data-cor="violeta"><i style="background:#5a4dff"></i>Azul-violeta</button></div></section>
   <section id="controles"><h2>Fazer acontecer</h2><div role="tablist" aria-label="Assuntos"></div></section>
   <details><summary>Números do simulador</summary><output id="situacao" aria-live="off"></output></details>
 </aside>
@@ -73,7 +66,7 @@
   // RGB565 da tela → RGBA da página
   const cores = new Uint32Array(65536);
   for (let v = 0; v < 65536; v++) cores[v] = 0xff000000 | Math.round((v & 31) * 255 / 31) << 16 | Math.round((v >> 5 & 63) * 255 / 63) << 8 | Math.round((v >> 11) * 255 / 31);
-  let casa, telas = [], ritmo = 1, ultimo = 0, audio, cor = 'ambar', prosa = 0;
+  let casa, telas = [], ritmo = 1, ultimo = 0, audio, prosa = 0;
   // window.casa: ganchos para automação (ver README)
   const api = window.casa = {
     pronto: false,
@@ -121,15 +114,7 @@
     },
     toque(x, y, i = 0) { casa.toque(i, x, y); casa.assentar(i); pintar(); },
     arrastar(de, ate, i = 0) { casa.arrastar(i, de, ate); casa.assentar(i); pintar(); },
-    destaque(c) {                                   // 'ambar' ou 'violeta', em todos os painéis
-      cor = c; for (const p of casa.p) p.intencao({ tipo: 'configurar_painel', destaque: c });
-      casa.avancar(40); pintar(); marcar();
-    },
   };
-  function marcar() {
-    document.documentElement.style.setProperty('--destaque', cor === 'violeta' ? '#8f86ff' : '#ffb642');
-    document.querySelectorAll('[data-cor]').forEach((b) => b.setAttribute('aria-checked', b.dataset.cor === cor));
-  }
   function pintar() {
     telas.forEach((t, i) => {
       const q = casa.p[i].quadro(), x = casa.p[i].extra(), br = x.ligado ? Math.max(0.12, Math.sqrt(Math.max(0, x.brilho) / 100)) : 0;
@@ -142,7 +127,6 @@
     if (performance.now() - prosa < 400) return;
     prosa = performance.now();
     const x = casa.p[0].extra(), e = casa.p[0].estado(), m = x.medidas;
-    if ((e.painel_cfg.destaque || 'ambar') !== cor) { cor = e.painel_cfg.destaque; marcar(); }  // trocada nos Ajustes do painel
     $('#situacao').textContent = `conexão: ${e.conexao.estado}\npedidos à nuvem falsa: ${x.pedidos.total}\nrelógio: ${(x.agora_ms / 1000).toFixed(0)} s\nquadros desenhados: ${m.quadros}\nárea média por quadro: ${m.quadros ? Math.round(m.area_px / m.quadros) : 0} px (de 153600)`;
   }
   function ding() {
@@ -163,6 +147,10 @@
       'Tocar pelo espelho': C({ tipo: 'tocar', via: 'espelho' }),
       'Campainha sem sinal': C({ tipo: 'aparelho', aparelho_id: 'falso-campainha', online: false }),
       'Campainha de volta': C({ tipo: 'aparelho', aparelho_id: 'falso-campainha', online: true }),
+    },
+    'Hora': {
+      'De dia': () => { api.cenario({ tipo: 'hora', epoch_ms: Date.UTC(2026, 11, 26, 16) }); casa.avancar(2000); pintar(); },
+      'De noite (21h30)': () => { api.cenario({ tipo: 'hora', epoch_ms: Date.UTC(2026, 11, 27, 0, 30) }); casa.avancar(2000); pintar(); },
     },
     'Conexão': {
       'Sem internet': C({ tipo: 'rede', internet: false }), 'Sem Wi-Fi': C({ tipo: 'rede', wifi: false }),
@@ -205,9 +193,7 @@
     abas.append(aba); $('#controles').append(f);
   });
   abrir(abas.firstChild);
-  document.querySelectorAll('[data-cor]').forEach((b) => { b.onclick = () => api.destaque(b.dataset.cor); });
   await api.montar(new URLSearchParams(location.search).get('paineis') || 'um');
-  marcar();
   const laco = (t) => {
     if (ritmo && api.pronto && ultimo) { casa.avancar(Math.min(100, t - ultimo) * ritmo); pintar(); }
     ultimo = t;

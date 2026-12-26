@@ -23,15 +23,12 @@ std::vector<Deck> decks_padrao() {
   g.id = "painel";
   g.nome = "Painel";
   g.tipo = TipoDeck::Grade;
-  g.colunas = 4;
-  g.linhas = 3;
-  auto por = [&](TipoBloco t, int c, int l, int w) { Bloco b; b.tipo = t; b.coluna = c; b.linha = l; b.largura = w; g.blocos.push_back(b); };
-  por(TipoBloco::Relogio, 0, 0, 2);
-  por(TipoBloco::Clima, 2, 0, 1);  // sem cidade escolhida, o relógio ocupa o lugar
-  por(TipoBloco::Conexao, 3, 0, 1);
-  for (int i = 0; i < 4; ++i) por(TipoBloco::Aparelho, i, 1, 1);  // vazios: a pessoa escolhe
-  por(TipoBloco::UltimaVisita, 0, 2, 2);
-  por(TipoBloco::ApagarTudo, 2, 2, 2);
+  g.colunas = 2;
+  g.linhas = 2;
+  auto por = [&](TipoBloco t, int c, int l, int alt) { Bloco b; b.tipo = t; b.coluna = c; b.linha = l; b.altura = alt; g.blocos.push_back(b); };
+  por(TipoBloco::Clima, 0, 0, 2);  // sem cidade escolhida, vira relógio
+  por(TipoBloco::Aparelho, 1, 0, 1);  // vazio: a pessoa escolhe
+  por(TipoBloco::UltimaVisita, 1, 1, 1);
   return {casa_por_comodos(), g};
 }
 

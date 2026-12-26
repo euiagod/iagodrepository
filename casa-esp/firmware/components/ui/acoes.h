@@ -14,6 +14,7 @@ bool luz_apagada(const casa::Aparelho&);  // é lâmpada e se sabe que está apa
 bool oferecer(const casa::Aparelho&, const casa::Controle&, const std::string& opcao);  // falso: a opção não levaria a nada
 void desligar_tudo(const std::optional<std::string>& comodo);   // sem perguntar; a pergunta é da tela
 void confirmar_apagar(const std::optional<std::string>& comodo);
+void aplicar_cena(const std::string& comodo, casa::Cena);
 void escolher_campainha(const std::string& ap);                 // pergunta antes
 // Visitas que ninguém viu.
 int visitas_perdidas(const casa::ToqueUi** ultima = nullptr);

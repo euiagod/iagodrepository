@@ -17,8 +17,8 @@ std::string url_busca(const std::string& t) {
   return u;
 }
 std::string url_agora(double lat, double lon) {
-  char b[200];  // duas casas (~1 km): chega para o clima e não entrega a casa
-  snprintf(b, sizeof b, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,is_day&timeformat=unixtime", lat, lon);
+  char b[320];  // duas casas (~1 km): chega para o clima e não entrega a casa
+  snprintf(b, sizeof b, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5&timeformat=unixtime", lat, lon);
   return b;
 }
 bool ler_cidades(const RespostaHttp& h, std::vector<Cidade>& v) {
@@ -46,6 +46,16 @@ bool ler_agora(const RespostaHttp& h, Agora& a) {
   a.codigo = c["weather_code"];
   a.dia = (c["is_day"] | 1) != 0;
   a.quando_s = c["time"] | (int64_t)0;
+  a.fuso_s = d["utc_offset_seconds"] | 0;
+  a.dias.clear();
+  // Sem previsão, o clima de agora continua valendo; um dia sem número é pulado.
+  JsonObjectConst p = d["daily"];
+  JsonArrayConst ts = p["time"], ks = p["weather_code"], mx = p["temperature_2m_max"], mn = p["temperature_2m_min"];
+  for (size_t i = 0; i < ts.size() && i < 7; ++i) {
+    if (!ts[i].is<int64_t>() || !ks[i].is<int>() || !mx[i].is<double>() || !mn[i].is<double>()) continue;
+    Dia x{(ts[i].as<int64_t>() + a.fuso_s) / 86400, mn[i], mx[i], ks[i]};
+    if (x.minima > -90 && x.maxima < 70 && x.minima <= x.maxima) a.dias.push_back(x);
+  }
   return a.graus > -90 && a.graus < 70;
 }
 }  // namespace openmeteo
@@ -143,6 +153,9 @@ ClimaUi Clima::ui() const {
     u.graus = (int)std::lround(agora_->graus);
     u.ceu = ceu_de(agora_->codigo);
     u.dia = agora_->dia;
+    int64_t e = r_.epoch_ms() / 1000, hoje = e ? (e + agora_->fuso_s) / 86400 : 0;
+    for (auto& d : agora_->dias)
+      if (d.dia >= hoje) u.dias.push_back({(int)((d.dia + 4) % 7), (int)std::lround(d.minima), (int)std::lround(d.maxima), ceu_de(d.codigo)});  // 1/1/1970 foi quinta
   }
   return u;
 }

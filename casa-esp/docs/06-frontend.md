@@ -1,125 +1,140 @@
 # 06. Interface
 
-26/12/2026. O que mudou na tela e no simulador, por quê, e o que só a placa pode provar.
+26/12/2026. Como a tela ficou, por quê, e o que só a placa pode provar.
+Todas as telas: `previa/telas-finais/`. Para tocar: `previa/simulador-v3.html`.
 Medidas feitas no simulador (LVGL 9.6.1, o mesmo código da placa, relógio controlado). **Nenhuma é velocidade da placa.**
 
-## 1. Decisões
+Segue o desenho aprovado em `previa/visual-apple.png`. Onde contradiz o doc 04, vale este.
 
-| Decisão | Motivo |
+## 1. Desenho
+
+| Regra | Como ficou |
 |---|---|
-| Cômodo aceso é discreto (fundo escuro, ícone e borda na cor). Aparelho aceso é um cartão inteiro na cor | De longe se vê onde há algo ligado; dentro do cômodo, o quê |
-| No máximo 4 cartões principais por página; o resto fica em páginas deslizáveis | Nada cortado embaixo e letra legível a 1–2 m |
-| Casa e decks são páginas do mesmo gesto | Um movimento só para aprender |
-| Luz tem tela própria: arco de intensidade, abas Branco e Cor, trilho de tom, trilho de matiz, seis cores prontas e 10/50/100% | É o uso principal: luz de teto com cor e branco regulável |
-| Mexer na intensidade de uma luz apagada também a acende | É o que a pessoa espera; ninguém regula o que não vê |
-| Cômodo com uma única luz regulável abre direto nela | Um toque a menos |
-| Espaços livres do deck viram um só botão "Escolher aparelhos" ou "+" | Antes, blocos vazios dominavam a tela |
-| "Desligar tudo" some da barra quando o deck já tem esse bloco | Estava repetido |
-| Foto da campainha em 384 × 288, sem corte nem moldura | É o motivo da tela existir |
-| Estado sempre com ícone ou palavra além da cor | Não depende de enxergar cores |
+| Sem contornos | Fundo preto, peças em grafite; o que separa é o tom |
+| Ligado | Peça clara, com a bolha do ícone colorida |
+| Título grande e abas | Casa, Painel, Porta e Ajustes. Dentro de uma tela, título no centro e "voltar" azul com o nome de onde se veio |
+| Luz | Colunas verticais de brilho e de tom do branco (cheia = quente); nove cores prontas; chave verde no alto |
+| Campainha | Foto na altura toda, com o aviso por cima como notificação. A foto sem nada por cima fica em Porta |
+| Repouso | Data, hora grande e notificações, como tela de bloqueio |
+| Listas | Agrupadas, com quadradinho colorido no ícone |
+| Perigo | Texto e botão vermelhos em excluir, remover e restaurar |
 
-### Atualizar sem recriar
+Valores em `firmware/components/ui/tema.h`. Os cinzas foram ajustados em 2 ou 3 níveis em relação ao desenho porque a tela tem 16 bits de cor, e o cinza original saía esverdeado.
 
-Antes, cada mudança de estado apagava e refazia a tela, o que matava animações e arrastos. Agora `arvore.cpp` compara a tela pedida com a que existe: cada peça tem uma chave, e só o que mudou é tocado. Consequências, todas com teste:
+**Letras:** 14 px só em texto secundário e nas abas; 16 px ou mais no resto. **Alvos:** 56 px ou mais, menos estes:
 
-- o dedo no arco manda; o estado que chega no meio não puxa o valor;
-- um envio por gesto, ao soltar;
-- toque funciona durante qualquer passagem de tela;
-- a campainha interrompe um arrasto sem enviar nada, e o dedo que já estava na tela não aperta "Fechar".
+| Alvo | Tamanho |
+|---|---|
+| Abas de baixo; cenas e Apagar | 52 de altura |
+| "Voltar", chave e botão de ajustes no alto | 54 de altura; o de ajustes tem 52 de largura |
+| Botão de ajustes dentro da peça | 48 de largura |
+| Cores na lista de "mais" | 48 × 48 |
 
-### Mudanças no núcleo
+**Saíram:** a escolha entre âmbar e azul‑violeta, o arco, as abas Branco/Cor e o trilho de matiz. Para uma cor fora das nove, hoje só pelo aplicativo.
 
-- `PainelCfg.destaque` (`ambar` ou `violeta`), guardada com o resto da configuração do painel, com teste em `t_clima.cpp`.
-- Regra da campainha, visita não vista e conferência da internet: seção 8.
+## 2. Cenas, previsão e noite
 
-## 2. Valores de estilo
+### Cenas
 
-Tudo em `firmware/components/ui/tema.h`.
+Aparecem no cômodo que tem lâmpada. Mexem só nas lâmpadas daquele cômodo e só no que cada uma declara. Valores em `kAjuste`, `nucleo/estado_ui.cpp`.
 
-| Papel | Âmbar | Azul‑violeta |
-|---|---|---|
-| Cartão ligado | `#FFB642` | `#5A4DFF` |
-| Texto sobre ele | `#181000` | `#FFFFFF` |
-| Texto secundário sobre ele | `#523808` | `#E0DDFF` |
-| Ícone, borda e texto na cor | `#FFB642` | `#A59EFF` |
-| Fundo suave | `#3A2C10` | `#211C4A` |
+| | Claro | Cinema | Noite |
+|---|---|---|---|
+| Lâmpada com brilho | 100% | 15% | 5% |
+| Tom do branco, se houver | 60% (entre neutro e frio) | o mais quente | o mais quente |
+| Só cor, sem branco (matiz/saturação/brilho) | 40/10/100 | 30/70/15 | 25/90/5 |
+| Lâmpada sem regulagem | liga | desliga | desliga |
 
-Troca: Ajustes › Este painel, ou os dois botões ao lado do simulador. Muda na hora, sem sair da tela.
+- Lâmpada sem regulagem marcada "Não incluir em Apagar tudo" não é desligada pela cena.
+- O que já está certo não gera pedido. Na sala de teste, Cinema custou 6 pedidos.
+- Enquanto espera, o botão gira. Só fica marcado quando **todas** confirmaram. Falha vira aviso: "Cena Claro: 1 de 2 luzes. Faltou: Abajur."
+- São quatro valores fixos por cena, sem tela para editar.
 
-Toque mínimo de 56 px, 64 px nas ações principais. Letra mínima de 18 px. Letras Inter 4.1 e ícones Tabler 3.36.0.
+### Previsão
+
+Open‑Meteo, campos `weather_code`, `temperature_2m_max` e `temperature_2m_min` do dia, no mesmo pedido do clima atual. O Painel mostra três dias; sem eles, só o tempo de agora. Sem cidade, o lugar vira relógio.
+**Não conferido ao vivo:** a API respondeu apenas que o limite diário do endereço tinha acabado. O formato vem da documentação.
+
+### Noite
+
+Das 20h às 6h, hora local, o que está ligado aparece mais escuro. Desliga em Ajustes › Este painel. Sem hora certa, vale a aparência de dia.
 
 ## 3. Movimento
 
-Área é a parte da tela (480 × 320) redesenhada por quadro. Duração medida inclui a entrada do conteúdo e arredonda para passos de 20 ms.
+Área é a parte da tela redesenhada por quadro. As linhas marcadas com * foram medidas de novo neste desenho; as outras são da primeira versão e servem só de ordem de grandeza.
 
-| Movimento | Valor no `tema.h` | Medido | Quadros | Área média | Área máxima |
-|---|---|---|---|---|---|
-| Parado | – | 1000 ms | 0 | 0% | 0% |
-| Apertar cartão grande | 90 ms, volta em 160 | 140 ms | 6 | 21% | 36% |
-| Esperando confirmação | volta de 960 ms, em passos de 15° | 580 ms | 20 | 11% | 18% |
-| Acender, a partir do ícone | 260 ms | 280 ms | 12 | 18% | 18% |
-| Abrir cômodo, a partir do cartão | 220 ms + conteúdo | 340 ms | 16 | 72% | 100% |
-| Abrir luz | 220 ms + conteúdo + arco | 400 ms | 18 | 60% | 100% |
-| Voltar | 180 ms | 280 ms | 13 | 44% | 100% |
-| Arco seguindo o dedo | direto | 600 ms | 29 | 12% | 12% |
-| Página seguindo o dedo | direto | 380 ms | 18 | 81% | 81% |
-| Página assentando | 260 ms | 280 ms | 12 | 82% | 100% |
-| Campainha entrando | 380 ms | 400 ms | 18 | 81% | 100% |
-| Campainha pulsando (depois de assentar) | 1600 ms | contínuo | cerca de 21 por segundo | – | 22% |
-| Foto aparecendo | 320 ms | 320 ms | 15 | 59% | 72% |
-| Fechar campainha | 180 ms | 280 ms | 13 | 27% | 100% |
-| Adormecer | 600 ms | 600 ms | 28 | 70% | 100% |
-| Acordar | 150 ms | 260 ms | 8 | 84% | 100% |
+| Movimento | Valor no `tema.h` | Quadros | Área média | Área máxima |
+|---|---|---|---|---|
+| Parado* | – | 0 a 2 em 5 s | – | – |
+| Apertar | 90 ms, volta em 160 | 6 | 21% | 36% |
+| Acender, a partir do ícone | 260 ms | 12 | 18% | 18% |
+| Abrir cômodo* | 220 ms + conteúdo | 17 | 61% | 100% |
+| Abrir luz* | 220 ms + conteúdo | 18 | 58% | 100% |
+| Voltar* | 180 ms | 14 | 39% | 100% |
+| Trocar de aba* | igual a voltar, sem crescer | 13 | 39% | 100% |
+| Coluna seguindo o dedo* | direto | 29 em 600 ms | 3% | 3% |
+| Página seguindo o dedo | direto | 18 | 81% | 81% |
+| Campainha entrando* | 380 ms | 26 | 65% | 100% |
+| Campainha pulsando* | 1600 ms | 20 por segundo | 19% | 19% |
 
-- Só a campainha e a espera de confirmação se repetem.
-- A luz só acende depois da confirmação. Erro mostra anel vermelho, tremor curto e a palavra.
-- **Reduzir animações** zera tudo, inclusive o pulso; o gesto de página continua funcionando. **Transições simples** tira só os movimentos de tela inteira.
-- Sem desfoque, sem sombra e sem mistura transparente de tela inteira: os escurecimentos trocam cores.
+A luz só acende depois da confirmação. **Reduzir animações** zera tudo; **Transições simples** tira só os movimentos de tela inteira. Sem desfoque, sombra ou mistura transparente de tela inteira.
+
+`arvore.cpp` compara a tela pedida com a que existe e só toca no que mudou. Por isso o estado que chega no meio de um arrasto não puxa o valor, cada gesto manda um envio só, e a campainha interrompe sem enviar nada.
 
 ## 4. Memória
 
-| | Antes | Depois |
+| | Rodada anterior | Agora |
 |---|---|---|
-| RAM fixa do firmware | 45 448 B | 45 592 B |
-| Flash do firmware | 1 862 671 B | 1 920 471 B |
-| Memória em uso no simulador, tela inicial | 45 768 B | 62 952 B |
-| Memória em uso no simulador, cômodo | 45 568 B | 53 552 B |
+| RAM fixa, `painel` | 45 740 B | 45 732 B |
+| Flash, `painel` (cabem 4 194 304 B) | 1 933 991 B | 1 929 995 B |
+| RAM fixa, `painel_cifrado` | 46 356 B | 46 348 B |
+| Flash, `painel_cifrado` | 1 943 339 B | 1 939 395 B |
+| Em uso no simulador, tela inicial | 62 952 B (primeira versão) | 62 976 B |
+| Em uso no simulador, cômodo | 53 552 B (primeira versão) | 58 040 B |
 
-A interface usa mais memória dinâmica. Para não tirar da RAM interna, a LVGL agora aloca na PSRAM (`firmware/src/memoria_lvgl.cpp`) e só recorre à interna se ela faltar. Pequenos vetores da própria interface ainda usam o `malloc` comum. Buffers de envio não mudaram.
+A LVGL aloca na PSRAM (`firmware/src/memoria_lvgl.cpp`) e só recorre à RAM interna se ela faltar.
 
 ## 5. Testes
 
-Novo: `simulador/teste/movimento.test.js`, 15 testes. O dedo de mentira foi para `simulador/teste/mao.js`, usado também pela aceitação.
+`verificar.sh --cifrado` completo: 122 testes do núcleo e 49 da interface passam.
 
-Testes alterados porque o desenho mudou:
+Novos: `t_cenas.cpp`, previsão e noite em `t_clima.cpp`; na tela, cenas, noite, convite para criar cômodo e colunas da luz.
+
+Alterados porque o desenho ou a regra mudou:
 
 | Teste | Mudança |
 |---|---|
-| `aceitacao.test.js` | Espera a animação acabar antes de tocar e conferir; troca de página deslizando de lado |
-| idem | Alvos novos: `deck` virou `deck/painel` e `deck/casa`; `bloco/1-1` virou `bloco/0-1` (espaço livre único); apagar tudo no Painel é `bloco/2-2` |
-| idem | Textos que se dividiram: `21,5` e `°C`, `Umidade` e `58%`, `23°` e `Nuvens`; no cartão do cômodo a temperatura é `21,5°` |
-| idem, T12 | Arrasta ao longo do arco, não mais numa barra reta |
-| `pagina.test.js` | Mesmos alvos; botões do cenário agora ficam em abas |
-| `t_sistema.cpp`, T24/T25 | A foto de exemplo perdeu a moldura vermelha. A prova de foto inteira passou para marcas claras nos quatro cantos; a ordem das cores, para o sol e o céu |
+| `mao.js`, `conferir` | Alvo mínimo de 48 px só na lista da seção 1, 56 no resto (era 56, e 64 nos principais); letra mínima de 14 px (era 18) |
+| Arco de intensidade, T12 e arrastos | Mesmas provas, numa coluna vertical |
+| Trilho de matiz e abas da luz | Trocados por cores prontas e pela régua deitada em "mais" |
+| Cor de destaque | Retirado com a função; no lugar, a noite |
+| Foto inteira | Conferida em Porta, onde nada fica por cima |
+| P17 | Agora exige "Apagar tudo" e proíbe "Desligar tudo" |
+| Cartão de luz ligada | Mostra a intensidade ("20%") em vez de "Ligada" |
+| Cômodos por página | Peça de 56 px ou mais (era 64) |
+| `t_decks.cpp` | O deck padrão mudou para clima, aparelho e última visita; as regras da grade usam um deck cheio próprio |
+| Caminhos | Porta e Ajustes são abas: não têm "voltar" |
+
+Galeria: `node ferramentas/galeria.js <pasta>` e `python3 ferramentas/folhas.py <pasta> <saída> <fonte.ttf>`.
 
 ## 6. Só a placa prova
 
-1. **Fluidez.** O driver envia o quadro inteiro mesmo quando pouco muda. Meça no monitor serial, que mostra intervalos e tempo de envio a cada 10 s. Se abrir telas ou deslizar engasgar, ligue "Transições simples".
-2. **Custo da LVGL na PSRAM.** Protege a RAM interna, mas a PSRAM é mais lenta. O efeito não foi medido.
+1. **Fluidez.** O driver envia o quadro inteiro mesmo quando pouco muda. O monitor serial mostra intervalos e tempo de envio a cada 10 s.
+2. **Custo da LVGL na PSRAM**, mais lenta que a interna.
 3. **RAM interna livre** com Wi‑Fi, HTTPS e foto ao mesmo tempo.
-4. **Cores, contraste e leitura** a 1–2 m no painel real, de dia e à noite, e o ângulo de visão.
-5. **Toque.** Precisão do arco e do deslize com dedo de verdade.
-6. **Luz real.** Escala de cor, faixa de branco e tempo de confirmação. O trilho vai de "Quente" a "Frio" sem mostrar kelvin, porque a lâmpada não informa essa correspondência.
+4. **Leitura** a 1–2 m, principalmente as letras de 14 px, e os degraus nos degradês.
+5. **Toque** nos alvos de 48 a 54 px.
+6. **Luz real:** se 5% ainda acende, escala de cor e faixa do branco.
 
 ## 7. Em aberto
 
-- Com quatro aparelhos lado a lado no deck, nomes longos terminam em "…".
-- O anel vermelho de falha contrasta pouco sobre um cartão âmbar aceso; a frase "Não deu certo" é o sinal principal.
+- Quem já tinha escolhido aparelhos no Painel mantém a grade antiga guardada; o novo padrão só aparece onde nada foi escolhido.
 - Quem já tem `firmware/sdkconfig.painel` gerado precisa apagá‑lo uma vez para a memória nova valer.
+- O doc 07 cita `simulador-v2.html`, que foi retirado; está no histórico do git.
 
 ## 8. Correções do teste de usuário (doc 07)
 
-Só comportamento, gestos e palavras. O desenho não foi trabalhado, porque será trocado. O que cada gesto faz ficou em `acoes.cpp`, e as regras do dedo em `dedo.cpp`, separados das telas, para a nova aparência não mexer nisso.
+Só comportamento, gestos e palavras. O que cada gesto faz ficou em `acoes.cpp`, e as regras do dedo em `dedo.cpp`, separados das telas; o desenho novo não mexeu nisso.
 
 ### Regras do dedo
 
@@ -159,14 +174,12 @@ Quando os avisos ao vivo caem antes de completar 40 s, o núcleo agora confere p
 | P12 | "Cor" só aparece se a lâmpada tiver cor; "Não perturbe" em português |
 | P13 | "O que aparece no Painel"; a palavra "deck" saiu da tela |
 | P14 | "A senha do Wi‑Fi da sua casa não funcionou. Entre de novo na rede abaixo e confira." |
-| P15 | **Em parte.** O aviso da campainha abre a configuração dela. O convite para criar cômodos pede lugar no novo desenho |
+| P15 | O aviso da campainha abre a configuração dela. Sem cômodos, a Casa convida a criar um; o cômodo vazio leva a escolher os aparelhos |
 | P16 | "Ligada · pode ter mudado"; onde não cabe, "Ligada?". O Início segue a mesma regra |
-| P17 | "Desligar tudo", "Excluir cômodo", "Restaurar painel". **Falta** a cor própria dos botões perigosos: é aparência |
+| P17 | Luz se **apaga** ("Apagar tudo", como no desenho aprovado); configuração se **exclui**, **remove** ou **restaura**, com botão vermelho |
 | P18 | Pede confirmação antes de trocar a campainha. O toque antigo vale até ensinar o novo, e a pergunta avisa |
-| P19 a P22 | **Não feitos**: gosto, e o desenho está sendo refeito |
+| P19 a P22 | Eram de gosto sobre o desenho antigo, que foi trocado |
 | Duas frases soltas | O código do outro painel agora diz onde digitar; "plano B no guia" virou uma instrução |
-
-Contraste dos cartões e do anel de falha, e borda dos cômodos vista de longe, também ficam para o novo desenho.
 
 ### Testes desta rodada
 

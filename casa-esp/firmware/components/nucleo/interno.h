@@ -66,7 +66,11 @@ struct Nucleo::Interno : IDestinoFonte {
   std::string foto_toque;
   std::optional<Aviso> ficou_sem;
   Ms ficou_sem_ate = 0;
-  struct Grupo { std::map<std::pair<std::string, std::string>, int> itens; /* 0 espera, 1 ok, 2 falhou */ };
+  struct Grupo {
+    struct Item { Valor quer; int fim = 0; /* 0 espera, 1 ok, 2 falhou */ };
+    std::map<std::pair<std::string, std::string>, Item> itens;
+    std::optional<Cena> cena;
+  };
   std::optional<Grupo> grupo;
   std::optional<Aviso> grupo_aviso;
   Ms grupo_ate = 0;
@@ -137,6 +141,8 @@ struct Nucleo::Interno : IDestinoFonte {
   Erro executar(const Intencao&, bool pela_rede);
   Erro definir(const Intencao&);
   Erro apagar_tudo(const std::optional<std::string>& comodo);
+  Erro aplicar_cena(const std::string& comodo_id, Cena);
+  void avaliar_grupo();
   void grupo_terminou(const std::string& ap, const std::string& cod, bool certo);
   void abrir_portal();
   void fechar_portal(bool certo);

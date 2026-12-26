@@ -45,27 +45,34 @@ void comodo_cfg(lv_obj_t* l, const std::string& id) {
   const ComodoUi* c = nullptr;
   for (auto& x : e.comodos) if (x.id == id) c = &x;
   if (!c) return paragrafo(l, "Este cômodo não existe mais.");
+  paragrafo(l, e.aparelhos.empty() ? "Nenhum aparelho na conta ainda." : "Aparelhos deste cômodo");
+  for (auto& a : e.aparelhos) {
+    if (a.id == e.campainha.aparelho_id) continue;
+    std::string aid = a.id, onde;
+    bool aqui = a.comodo_id == id;
+    for (auto& k : e.comodos) if (!aqui && k.id == a.comodo_id) onde = "Está em " + k.nome;
+    linha_liga(l, "aqui/" + aid, a.nome, aqui, [aid, id, aqui] { Intencao i = pedido(I::Organizar); i.aparelho_id = aid; i.comodo_id = aqui ? "" : id; mandar(i); }, onde, icone_do_aparelho(a));
+  }
   auto usar = [id](std::string s) { return [id, s] { Intencao i = pedido(I::DefinirSensor); i.comodo_id = id; i.aparelho_id = s; mandar(i); }; };
   if (std::any_of(e.aparelhos.begin(), e.aparelhos.end(), [](auto& a) { return eh_sensor(a); })) {
     paragrafo(l, "Temperatura deste cômodo");
     linha_escolha(l, "sensor/", "Não mostrar", c->sensor_id.empty(), usar(""));
     for (auto& a : e.aparelhos)
-      if (eh_sensor(a)) linha_escolha(l, "sensor/" + a.id, a.nome, c->sensor_id == a.id, usar(a.id), tema::kTermometro, txt::estado(a, nullptr));
+      if (eh_sensor(a)) linha_escolha(l, "sensor/" + a.id, a.nome, c->sensor_id == a.id, usar(a.id), nullptr, txt::estado(a, nullptr));
   } else {
     paragrafo(l, "Para mostrar a temperatura, é preciso um sensor na conta da Tuya. Não encontrei nenhum.");
   }
   std::string nome = c->nome;
   linha(l, "apagar_este_comodo", "Excluir este cômodo", "", [id, nome] {
-    perguntar({"Excluir o cômodo " + nome + "? Os aparelhos dele ficam sem cômodo.", "Excluir", "Cancelar", [id] { Intencao i = pedido(I::ApagarComodo); i.comodo_id = id; if (mandar(i)) voltar(); }, nullptr});
-  }, tema::kXis);
+    perguntar({"Excluir o cômodo " + nome + "? Os aparelhos dele ficam sem cômodo.", "Excluir", "Cancelar", [id] { Intencao i = pedido(I::ApagarComodo); i.comodo_id = id; if (mandar(i)) voltar(); }, nullptr, true});
+  }, tema::kXis, true);
 }
 void novo_comodo(lv_obj_t* l) {
-  paragrafo(l, "Escolha o nome:");
   static const char* const ns[] = {"Sala", "Cozinha", "Quarto", "Escritório", "Banheiro", "Varanda", "Corredor", "Garagem", "Área de serviço", "Quintal", "Suíte", "Quarto 2", "Entrada", "Sala de jantar"};
   for (auto* n : ns) {
     if (std::any_of(est().comodos.begin(), est().comodos.end(), [&](auto& c) { return c.nome == n; })) continue;
     std::string s = n;
-    linha(l, "nome/" + s, s, "", [s] { Intencao i = pedido(I::CriarComodo); i.nome = s; if (mandar(i)) voltar(); });
+    linha(l, "nome/" + s, s, "", [s] { Intencao i = pedido(I::CriarComodo); i.nome = s; if (mandar(i)) voltar(); }, icone_comodo(s));
   }
 }
 void organizar(lv_obj_t* l, const std::string& id) {
@@ -81,7 +88,7 @@ void organizar(lv_obj_t* l, const std::string& id) {
   }
   bool oc = a->oculto, fo = a->fora_do_apagar_tudo;
   linha_liga(l, "oculto", "Esconder dos cômodos", oc, com([oc](Intencao& i) { i.oculto = !oc; }));
-  linha_liga(l, "fora", "Não incluir em Desligar tudo", fo, com([fo](Intencao& i) { i.fora_do_apagar_tudo = !fo; }));
+  linha_liga(l, "fora", "Não incluir em Apagar tudo", fo, com([fo](Intencao& i) { i.fora_do_apagar_tudo = !fo; }));
   paragrafo(l, "Ícone");
   struct { const char *id, *n; } ics[] = {{"lampada", "Lâmpada"}, {"tomada", "Tomada"}, {"ar", "Ar-condicionado"}, {"outro", "Outro"}};
   for (auto& k : ics) { std::string s = k.id; linha_escolha(l, "icone/" + s, k.n, a->icone == s, com([s](Intencao& i) { i.icone = s; }), icone_de(s)); }
@@ -132,10 +139,11 @@ void campainha(lv_obj_t* l) {
   });
 }
 void escolher_campainha(lv_obj_t* l) {
-  auto por = [&](const std::string& id, const std::string& n) {
-    linha_escolha(l, "campainha/" + id, n, est().campainha.aparelho_id == id, [id] { ui::escolher_campainha(id); }, icone_de("campainha"));
-  };
-  for (auto& a : est().aparelhos) por(a.id, a.nome);
+  for (auto& a : est().aparelhos) {
+    std::string id = a.id;
+    bool esta = est().campainha.aparelho_id == id;
+    linha_escolha(l, "campainha/" + id, a.nome, esta, [id] { ui::escolher_campainha(id); }, esta ? tema::kSino : icone_do_aparelho(a));
+  }
 }
 
 void este_painel(lv_obj_t* l) {
@@ -174,14 +182,14 @@ void este_painel(lv_obj_t* l) {
   snprintf(fb, sizeof fb, "%+d:%02d", f / 60, std::abs(f) % 60);
   linha_ajuste(l, "fuso", "Fuso horário", fb, com([f](Intencao& i) { i.fuso_min = f - 60; }), com([f](Intencao& i) { i.fuso_min = f + 60; }));
   bool r = c.reduzir_animacoes, t = c.transicoes_simples, pf = c.pede_foto;
-  bool vio = c.destaque == Destaque::Violeta;
-  linha(l, "destaque", "Cor do que está ligado", std::string(vio ? "Azul-violeta" : "Âmbar") + " · tocar para mudar", com([vio](Intencao& i) { i.destaque = vio ? Destaque::Ambar : Destaque::Violeta; }), tema::kPaleta, true);
+  bool no = c.noite;
+  linha_liga(l, "noite", "Mais escuro à noite", no, com([no](Intencao& i) { i.noite = !no; }), "Das 20h às 6h, o que está ligado brilha menos");
   linha_liga(l, "reduzir", "Reduzir animações", r, com([r](Intencao& i) { i.reduzir_animacoes = !r; }));
   linha_liga(l, "simples", "Transições simples", t, com([t](Intencao& i) { i.transicoes_simples = !t; }));
   if (e.papel == Papel::Sozinho) linha_liga(l, "pede_foto", "Este painel busca a foto", pf, com([pf](Intencao& i) { i.pede_foto = !pf; }));
   linha(l, "apagar_config", "Restaurar painel", "Apaga Wi-Fi, chave e cômodos dele", [] {
-    perguntar({"Restaurar este painel? Wi-Fi, chave e cômodos são apagados e ele volta ao começo. Depois, cancele a chave também na página da Tuya.", "Restaurar", "Cancelar", [] { simples(I::ApagarConfiguracao); }, nullptr});
-  }, tema::kAtencao);
+    perguntar({"Restaurar este painel? Wi-Fi, chave e cômodos são apagados e ele volta ao começo. Depois, cancele a chave também na página da Tuya.", "Restaurar", "Cancelar", [] { simples(I::ApagarConfiguracao); }, nullptr, true});
+  }, tema::kAtencao, true);
 }
 
 void outros(lv_obj_t* l) {
@@ -196,8 +204,8 @@ void outros(lv_obj_t* l) {
     for (size_t i = 0; i < c.size(); ++i) { if (i && i % 4 == 0) s += "-"; s += c[i]; }
     paragrafo(l, "No celular, na página de configuração do outro painel, digite este código:", tema::kTexto);
     int& y = fluxo(l);
-    lv_obj_t* o = caixa(l, tema::kMargem, y, tema::kL - 2 * tema::kMargem, 72, tema::kCartao, tema::kRaioMenor + 2, "codigo");
-    texto(o, s, 0, 21, tema::kL - 2 * tema::kMargem, tema::nome(), tema::d().realce, LV_TEXT_ALIGN_CENTER);
+    lv_obj_t* o = caixa(l, tema::kMargem, y, tema::kL - 2 * tema::kMargem, 72, tema::kCartao, tema::kRaioMenor, "codigo");
+    texto(o, s, 0, 18, tema::kL - 2 * tema::kMargem, tema::grande(), tema::kLaranja, LV_TEXT_ALIGN_CENTER);
     y += 80;
     paragrafo(l, "Vale por 10 minutos e para um painel só.");
   } else {
@@ -216,8 +224,8 @@ void outros(lv_obj_t* l) {
       perguntar({"O reserva guarda uma cópia da chave da Tuya para assumir se este desligar. Permitir?", "Permitir", "Cancelar", vai, nullptr});
     });
     linha(l, "remover/" + id, "Remover painel", "", [id, nome] {
-      perguntar({"Remover " + nome + "?", "Remover", "Cancelar", [id] { Intencao i = pedido(I::RemoverPainel); i.painel_id = id; mandar(i); }, nullptr});
-    }, tema::kXis);
+      perguntar({"Remover " + nome + "?", "Remover", "Cancelar", [id] { Intencao i = pedido(I::RemoverPainel); i.painel_id = id; mandar(i); }, nullptr, true});
+    }, tema::kXis, true);
   }
 }
 
@@ -261,7 +269,7 @@ std::string nome_bloco(const Bloco& b) {
     case TipoBloco::Clima: return "Clima";
     case TipoBloco::Conexao: return "Conexão";
     case TipoBloco::UltimaVisita: return "Última visita";
-    case TipoBloco::ApagarTudo: return "Desligar tudo";
+    case TipoBloco::ApagarTudo: return "Apagar tudo";
     case TipoBloco::Aparelho: break;
   }
   const Aparelho* a = achar_aparelho(est().aparelhos, b.aparelho_id);
@@ -299,17 +307,17 @@ void escolher_bloco(lv_obj_t* l, const std::string& did, const std::string& onde
     auto cs = interruptores(a);
     if (cs.empty() && eh_sensor(a)) {
       std::string id = a.id;
-      linha(l, "bloco_aparelho/" + id, a.nome, txt::estado(a, nullptr), salvar([id](Bloco& x) { x.aparelho_id = id; x.codigo.clear(); }), tema::kTermometro);
+      linha(l, "bloco_aparelho/" + id, a.nome, txt::estado(a, nullptr), salvar([id](Bloco& x) { x.aparelho_id = id; x.codigo.clear(); }), icone_do_aparelho(a));
     }
     for (auto* c : cs) {
       std::string id = a.id, cod = cs.size() > 1 ? c->codigo : "";
-      linha(l, "bloco_aparelho/" + id + "/" + c->codigo, a.nome, cs.size() > 1 ? txt::nome_controle(*c) : "", salvar([id, cod](Bloco& x) { x.aparelho_id = id; x.codigo = cod; }), icone_de(a.icone));
+      linha(l, "bloco_aparelho/" + id + "/" + c->codigo, a.nome, cs.size() > 1 ? txt::nome_controle(*c) : "", salvar([id, cod](Bloco& x) { x.aparelho_id = id; x.codigo = cod; }), icone_do_aparelho(a));
     }
   }
 }
 }  // namespace
 
-void tela_ajustes(lv_obj_t* p, const Lugar& g) {
+std::string titulo_de(const Lugar& g) {
   std::string t;
   switch (g.tela) {
     case T::Casa: t = "Aparelhos e cômodos"; break;
@@ -326,8 +334,13 @@ void tela_ajustes(lv_obj_t* p, const Lugar& g) {
     case T::EscolherBloco: t = "O que fica aqui"; break;
     default: t = "Ajustes"; break;
   }
-  topo(p, t);
-  lv_obj_t* l = lista(p, tema::kTopo + 4);
+  return t;
+}
+void tela_ajustes(lv_obj_t* p, const Lugar& g) {
+  int y = tema::kTopo, a = 0;
+  if (g.tela == T::Ajustes) { cabecalho(p, "Ajustes"); barra(p); a = tema::kFimMiolo - y; }
+  else topo(p, titulo_de(g));
+  lv_obj_t* l = lista(p, y, a);
   switch (g.tela) {
     case T::Casa: da_casa(l); break;
     case T::ComodoCfg: comodo_cfg(l, g.a); break;
@@ -343,6 +356,7 @@ void tela_ajustes(lv_obj_t* p, const Lugar& g) {
     case T::EscolherBloco: escolher_bloco(l, g.a, g.b); break;
     default: menu(l); break;
   }
+  agrupar(l);
   if (tela_nova()) entrar_filhos(l, 0, 14);
 }
 }  // namespace ui

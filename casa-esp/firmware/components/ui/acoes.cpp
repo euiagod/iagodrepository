@@ -80,6 +80,12 @@ void confirmar_apagar(const std::optional<std::string>& c) {
   if (!n) return avisar("Tudo já está desligado.");
   perguntar({"Desligar " + txt::aparelhos(n) + "?", "Desligar", "Cancelar", [c] { desligar_tudo(c); }, nullptr});
 }
+void aplicar_cena(const std::string& comodo, Cena c) {
+  Intencao i = pedido(Intencao::Tipo::AplicarCena);
+  i.comodo_id = comodo;
+  i.cena = c;
+  mandar(i);
+}
 void escolher_campainha(const std::string& ap) {
   if (ap == est().campainha.aparelho_id) return voltar();
   const Aparelho* a = achar_aparelho(est().aparelhos, ap);
@@ -112,7 +118,7 @@ AvisoTela aviso_do_momento() {
 
 void acompanhar(const EstadoUi& e) {
   if (g_desligando) {
-    bool parcial = std::any_of(e.avisos.begin(), e.avisos.end(), [](auto& a) { return a.tipo == TipoAviso::GrupoParcial; });
+    bool parcial = std::any_of(e.avisos.begin(), e.avisos.end(), [](auto& a) { return a.tipo == TipoAviso::GrupoParcial && !a.cena; });
     if (parcial || passou(g_desligando->ate)) g_desligando.reset();
     else if (apagaveis(e.aparelhos, g_desligando->comodo).empty()) { g_desligando.reset(); avisar("Tudo desligado."); }
   }

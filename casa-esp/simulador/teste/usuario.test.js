@@ -57,14 +57,15 @@ test('P2: para o lado muda o valor, com um envio, mesmo se o dedo oscilar; e um 
   m.assentar(); a = m.alvo('faixa/bright_value'); m.c.toque(0, ...meio(a, 0.25)); m.avancar(4000);
   assert.equal(pedidos(m), n + 2); assert.ok(controle(m, 'falso-luz-1', 'bright_value').confirmado < 300);
 });
-test('P2: nos trilhos de tom e de cor, subir ou descer o dedo também não muda nada', async () => {
+test('P2: no trilho de tom deitado, subir ou descer o dedo também não muda nada', async () => {
   const m = await criar(); m.cenario({ tipo: 'casa', nome: 'sensores' }); m.avancar(45000);
-  m.ir('comodo/c1', 'aparelho/tuya:falso-fita/switch_led/detalhes'); m.assentar();
-  for (const aba of ['white', 'colour']) {
-    m.tocar('opcao/work_mode/' + aba); m.avancar(4000); m.assentar();
-    const a = m.tela.alvos.find((k) => k.valor !== undefined && k.l < 300 && k.a < 100); assert.ok(a, aba); const n = pedidos(m);
-    dedoPor(m, reta(meio(a, 0.8), [meio(a, 0.8)[0] + 8, meio(a)[1] - 80])); m.avancar(1000); assert.equal(pedidos(m), n, a.id); assert.equal(m.alvo(a.id).valor, a.valor);
-    dedoPor(m, reta(meio(a, 0.2), meio(a, 0.8))); m.avancar(4000); assert.ok(pedidos(m) > n, a.id);
+  m.ir('comodo/c1', 'aparelho/tuya:falso-fita/switch_led/detalhes', 'mais'); m.assentar();
+  for (const id of ['faixa/bright_value', 'faixa/temp_value']) {
+    for (let k = 0; k < 8 && (!m.alvo(id) || m.alvo(id).parcial); k++) m.passar(1);
+    m.assentar(); const a = m.alvo(id); assert.ok(a, id); const n = pedidos(m);
+    dedoPor(m, reta(meio(a, 0.8), [meio(a, 0.8)[0] + 8, meio(a)[1] - 60])); m.avancar(1000); assert.equal(pedidos(m), n, id); m.assentar(); const b = m.alvo(id); assert.equal(b?.valor ?? a.valor, a.valor);
+    if (!b || b.parcial) { m.c.arrastar(0, [474, 130], [474, 200]); m.assentar(); } const c = m.alvo(id); assert.ok(c && !c.parcial, id);
+    dedoPor(m, reta(meio(c, 0.2), meio(c, 0.8))); m.avancar(4000); assert.ok(pedidos(m) > n, a.id);
   }
 });
 test('P3: o toque dado enquanto o aviso chega não fecha nem silencia', async () => {
@@ -76,14 +77,14 @@ test('P3: o toque dado enquanto o aviso chega não fecha nem silencia', async ()
   const m = await criar([{ painel: 'p1' }], 12000); tocarCampainha(m, 800); m.c.toque(0, ...meio(m.alvo('fechar'))); m.avancar(300); assert.equal(m.tela.tela, 'inicio', 'depois disso, fecha na hora');
 });
 test('P5: visita perdida aparece no repouso e no Início, sem alarme, até alguém olhar', async () => {
-  const m = await criar(); m.avancar(30000); const PERDIDA = /^Alguém tocou às \d\d:\d\d$/, ha = () => m.textos.some((t) => PERDIDA.test(t.replace('\n', ' ')));
+  const m = await criar(); m.avancar(30000); const PERDIDA = /Alguém tocou às \d\d:\d\d/, ha = () => PERDIDA.test(m.textos.join(' ').replace(/\n/g, ' '));
   tocarCampainha(m, 3000); m.tocar('fechar'); m.assentar(); assert.ok(!ha(), 'quem fechou já viu');
   m.avancar(20000); tocarCampainha(m, 180000); assert.equal(m.tela.tela, 'repouso'); assert.ok(ha(), String(m.textos)); conferir(m, 'repouso com visita');
   m.c.toque(0, 240, 160); m.assentar(); assert.equal(m.tela.tela, 'inicio'); assert.ok(ha(), String(m.textos)); assert.ok(!m.tela.alvos.some((a) => a.id === 'aviso')); conferir(m, 'início com visita');
   tocarCampainha(m, 62000); m.assentar(); assert.ok(m.tem('2 visitas'), String(m.textos)); conferir(m, 'início com duas');
-  m.tocar('campainha'); assert.equal(m.tela.tela, 'toques'); m.tocar('voltar'); m.assentar(); assert.ok(!ha() && !m.tem('visitas')); m.avancar(70000); assert.equal(m.tela.tela, 'repouso'); assert.ok(!ha());
+  m.tocar('campainha'); assert.equal(m.tela.tela, 'toques'); m.tocar('deck/casa'); m.assentar(); assert.ok(!ha() && !m.tem('visitas')); m.avancar(70000); assert.equal(m.tela.tela, 'repouso'); assert.ok(!ha());
 });
-test('P6: mexer na faixa ou no modo de uma luz apagada acende, como no arco', async () => {
+test('P6: mexer na faixa ou no modo de uma luz apagada acende, como na coluna', async () => {
   for (const id of ['faixa/bright_value', 'opcao/work_mode/scene']) {
     const m = await maisDaLuz(LUZ2); assert.equal(controle(m, 'falso-luz-2', 'switch_led').confirmado, false);
     m.tocar(id); m.avancar(6000); assert.equal(controle(m, 'falso-luz-2', 'switch_led').confirmado, true, id);
@@ -92,8 +93,8 @@ test('P6: mexer na faixa ou no modo de uma luz apagada acende, como no arco', as
 test('P8: o aviso antes da configuração aparece inteiro, nos dois caminhos', async () => {
   const m = await criar(); m.ir('ajustes', 'ajuste/wifi'); assert.ok(m.tela.dialogo); conferir(m, 'Wi-Fi e chave'); assert.ok(m.tem('sendo testada.')); m.ir('dialogo_nao', 'ajuste/clima', 'digitar_cidade'); assert.ok(m.tela.dialogo); conferir(m, 'cidade');
 });
-test('P9: Desligar tudo mostra que começou, diz quando terminou e quem falhou', async () => {
-  const m = await criar(); m.ir('deck/painel', 'bloco/2-2', 'dialogo_sim'); m.avancar(20); assert.equal(m.tela.aviso, 'Desligando 4 aparelhos…');
+test('P9: Apagar tudo mostra que começou, diz quando terminou e quem falhou', async () => {
+  const m = await criar(); m.ir('apagar_tudo', 'dialogo_sim'); m.avancar(20); assert.equal(m.tela.aviso, 'Desligando 4 aparelhos…');
   let fim = ''; for (let k = 0; k < 200 && fim !== 'Tudo desligado.'; k++) { m.avancar(100); fim = m.tela.aviso; } assert.equal(fim, 'Tudo desligado.');
   const n = await criar(); n.cenario({ tipo: 'comando', comportamento: 'erro', aparelho_id: 'falso-luz-1' }); n.ir('apagar_tudo', 'dialogo_sim');
   let viu = false; for (let k = 0; k < 100 && !viu; k++) { n.avancar(100); viu = n.tem('Desliguei 3 de 4. Faltou: Luz da sala.'); assert.notEqual(n.tela.aviso, 'Tudo desligado.'); } assert.ok(viu, String(n.textos)); conferir(n, 'grupo parcial');
@@ -124,12 +125,12 @@ test('T20 P16: sem avisos ao vivo, o cartão diz o estado e a dúvida; o Início
   const m = await criar(); m.avancar(25000); m.cenario({ tipo: 'ws', acao: 'recusar_1008' }); m.c.toque(0, 470, 5); m.avancar(30000); assert.equal(m.e.conexao.desatualizado, true);
   m.assentar(); assert.match(m.alvo('comodo/c1').texto, /2 ligados( · pode ter mudado|\?)/); assert.match(m.alvo('comodo/c2').texto, /1 ligado( · pode ter mudado|\?)/); conferir(m, 'início em dúvida');
   m.tocar('comodo/c1'); assert.match(m.alvo(LUZ1).texto, /Ligada.*pode ter mudado/s); conferir(m, 'cômodo em dúvida');
-  m.tocar(LUZ2); m.avancar(5000); assert.match(m.alvo(LUZ2).texto, /Ligada.*pode ter mudado/s); m.tocar(LUZ1 + '/detalhes'); conferir(m, 'luz em dúvida');
+  m.tocar(LUZ2); m.avancar(5000); assert.match(m.alvo(LUZ2).texto, /Ligada(.*pode ter mudado|\?)/s); m.tocar(LUZ1 + '/detalhes'); conferir(m, 'luz em dúvida');
 });
 test('P13 P17: cada palavra quer dizer uma coisa só', async () => {
-  const m = await criar(); m.tocar('ajustes'); assert.ok(!m.tem('deck'));  m.tocar('ajuste/decks'); assert.ok(!m.tem('deck')); assert.ok(m.tem('Painel')); m.ir('voltar', 'voltar', 'ajustes');
-  m.ir('ajuste/casa', 'comodo_cfg/c1', 'apagar_este_comodo'); assert.ok(m.tem('Excluir o cômodo Sala?')); conferir(m, 'excluir'); m.ir('dialogo_nao', 'voltar', 'voltar', 'voltar', 'ajustes', 'ajuste/painel', 'apagar_config'); assert.ok(m.tem('Restaurar')); conferir(m, 'restaurar');
-  m.ir('dialogo_nao', 'voltar', 'voltar', 'deck/painel'); m.assentar(); assert.ok(m.tem('Desligar tudo')); assert.ok(!m.tem('Apagar tudo')); conferir(m, 'painel');
+  const m = await criar(); m.tocar('ajustes'); assert.ok(!m.tem('deck'));  m.tocar('ajuste/decks'); assert.ok(!m.tem('deck')); assert.ok(m.tem('Painel')); m.ir('voltar', 'deck/casa', 'ajustes');
+  m.ir('ajuste/casa', 'comodo_cfg/c1', 'apagar_este_comodo'); assert.ok(m.tem('Excluir o cômodo Sala?')); conferir(m, 'excluir'); m.ir('dialogo_nao', 'voltar', 'voltar', 'deck/casa', 'ajustes', 'ajuste/painel', 'apagar_config'); assert.ok(m.tem('Restaurar')); conferir(m, 'restaurar');
+  m.ir('dialogo_nao', 'voltar', 'deck/casa'); m.assentar(); assert.ok(m.tem('Apagar tudo')); assert.ok(!m.tem('Desligar tudo')); conferir(m, 'casa');  // apagar é sempre luz; o que some da configuração é excluir ou restaurar
 });
 test('P14: a senha errada é a da casa, e a tela diz o que fazer', async () => {
   const n = await criar([{ painel: 'p1', configurado: false }], 1000); if (n.alvo('abrir_portal')) n.tocar('abrir_portal');

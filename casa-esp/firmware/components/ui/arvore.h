@@ -31,20 +31,24 @@ using Str = std::basic_string<char, std::char_traits<char>, AlocLv<char>>;
 
 struct Visual {  // como um cartão deve estar; a passagem de um estado ao outro é animada aqui
   int32_t fundo = tema::kCartao;  // −1 = sem fundo até ser apertado
+  int32_t fundo2 = -1;            // embaixo (ou à direita), quando a peça é em degradê
+  bool lado = false;              // degradê da esquerda para a direita
   int raio = tema::kRaio;
-  int32_t borda = -1;
+  int folga = 0;                  // o desenho é menor que o alvo de toque, por este tanto de cada lado
   int ix = 0, iy = 0, ir = 0;     // círculo do ícone; ir = 0: sem círculo, mas a luz ainda nasce em ix, iy
-  int32_t circulo = tema::kCartaoAlto;
+  int32_t circulo = tema::kBolha;
+  int32_t tom = tema::kLaranja;   // cor da bolha quando aceso
   bool aceso = false, pendente = false, erro = false;
   bool pilula = false;            // interruptor de duas posições
-  bool discreto = false;          // aceso só na borda e no círculo (cômodos)
+  bool item = false;              // linha de lista: junta com a vizinha, com uma divisa a partir de divisa
+  int divisa = 16;
 };
-struct Regua {  // controle contínuo: arco ou trilho
-  enum Desenho : uint8_t { Arco, Cheio, Tom, Matiz };
-  Desenho desenho = Arco;
+struct Regua {  // controle contínuo
+  enum Desenho : uint8_t { Deitada, EmPe };
+  Desenho desenho = EmPe;
   int minimo = 0, maximo = 100;
   std::optional<int> valor;       // vazio = não se sabe
-  uint32_t cor = 0;
+  uint32_t cor = 0, cor2 = 0;     // EmPe: de baixo para cima
   bool apagado = false, pendente = false;
   std::function<void(int)> ao_mover;      // a cada passo do dedo: só tela
   std::function<bool(int)> ao_soltar;     // uma vez; falso = recusado, o valor volta
@@ -72,6 +76,7 @@ bool arrastando(lv_obj_t* regua);
 void alvo(lv_obj_t*, const std::string& id, Cb, bool principal = false);
 lv_obj_t* objeto(lv_obj_t* pai, const std::string& chave, int x, int y, bool& novo, const std::function<lv_obj_t*(lv_obj_t*)>& criar);  // foto, QR
 int& fluxo(lv_obj_t* lista);  // próxima linha livre de uma lista
+void agrupar(lv_obj_t* lista);  // as linhas vizinhas viram um grupo só, de cantos redondos
 void proibir(lv_obj_t* raiz);  // ninguém aqui dentro atende mais ao dedo
 struct Origem { lv_area_t area = {0, 0, -1, -1}; uint32_t tom = tema::kCartao; };
 Origem origem_tocada();        // onde estava e de que cor era o último cartão acionado
@@ -85,7 +90,7 @@ void enevoar(lv_obj_t*, int k);         // 0 = da cor do fundo, 256 = normal; re
 void nevoa_para(uint32_t cor);          // a cor em que tudo se dissolve
 void deslocar(lv_obj_t*, int dx, int dy);
 void entrar_filhos(lv_obj_t*, int dx, int dy);  // cada um chega ao seu lugar logo depois do outro
-void acender_do_zero(lv_obj_t* regua);  // o arco vai de zero até o valor
+void acender_do_zero(lv_obj_t* regua);  // a régua vai de zero até o valor
 
 std::string alvos_e_textos(lv_obj_t* raiz);
 }  // namespace ui

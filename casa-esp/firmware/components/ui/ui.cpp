@@ -14,7 +14,7 @@
 namespace ui {
 using namespace casa;
 namespace tema {
-int g_conjunto = 0;
+int g_noite = 0;
 namespace mov {
 namespace { bool g_reduzir = false, g_simples = false; }
 void ajustar(bool r, bool s) { g_reduzir = r; g_simples = s; }
@@ -34,7 +34,7 @@ enum class Cena { Normal, Campainha, Portal, Chave, Repouso };
 // Uma tela montada. A janela recorta o corpo: é ela que cresce e encolhe.
 struct Palco { lv_obj_t *janela = nullptr, *corpo = nullptr; lv_area_t de = {0, 0, 0, 0}; uint32_t tom = tema::kCartao; };
 constexpr lv_area_t kTudo = {0, 0, tema::kL - 1, tema::kA - 1};
-constexpr lv_area_t kDoSino = {352, 264, 407, 319};  // para onde a campainha se recolhe
+constexpr lv_area_t kDoSino = {240, 260, 353, 311};  // para onde a campainha se recolhe
 
 Ligacoes g_lig;
 const EstadoUi* g_e = nullptr;
@@ -44,7 +44,7 @@ std::vector<Lugar> g_pilha{Lugar{}};
 int g_deck = 0, g_parte = 0;
 std::optional<Dialogo> g_dialogo;
 std::string g_aviso_texto;
-bool g_refazer = true, g_repouso = false, g_acordando = false, g_chave_vista = false, g_nova = false;
+bool g_refazer = true, g_repouso = false, g_acordando = false, g_chave_vista = false, g_nova = false, g_aba = false;
 enum class Sono { Nao, Indo, Foi } g_sono = Sono::Nao;
 uint32_t g_rev = 0, g_aviso_ate = 0;
 Cena g_cena = Cena::Normal;
@@ -175,17 +175,18 @@ void dialogo() {
   }
   auto d = *g_dialogo;
   comecar(g_dial);
-  constexpr int util = 408, kResto = 24 + 20 + 72 + 16;
+  constexpr int kLd = 420, util = kLd - 48, kResto = 24 + 20 + tema::kAlvoPrincipal + 16;
   auto n = caber_inteiro(d.texto, util, tema::kA - 8 - kResto);
   int a = n.altura + kResto;
   Visual v;
-  v.fundo = tema::kCartao;
-  v.borda = tema::kBorda;
-  lv_obj_t* f = carta(g_dial, "dialogo", 20, (tema::kA - a) / 2, 440, a, v);
-  texto(f, d.texto, 16, 24, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_CENTER, n.altura);
+  v.fundo = tema::kCartaoAlto;
+  v.raio = 28;
+  lv_obj_t* f = carta(g_dial, "dialogo", (tema::kL - kLd) / 2, (tema::kA - a) / 2, kLd, a, v);
+  texto(f, d.texto, 24, 24, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_CENTER, n.altura);
   auto fim = [](Cb cb) { return [cb] { g_dialogo.reset(); g_refazer = true; if (cb) cb(); }; };
-  botao(f, 16, a - 88, 200, 72, "dialogo_nao", d.nao, fim(d.ao_nao), true);
-  botao(f, 224, a - 88, 200, 72, "dialogo_sim", d.sim, fim(d.ao_sim), true, tema::d().cheio, tema::d().sobre);
+  constexpr int kLb = (kLd - 32 - tema::kEspaco) / 2, kAb = tema::kAlvoPrincipal;
+  botao(f, 16, a - 16 - kAb, kLb, kAb, "dialogo_nao", d.nao, fim(d.ao_nao), true, 0x48484A);
+  botao(f, 16 + kLb + tema::kEspaco, a - 16 - kAb, kLb, kAb, "dialogo_sim", d.sim, fim(d.ao_sim), true, d.perigo ? tema::kPerigo : tema::kAcao, tema::kBranco);
   terminar(g_dial);
   if (novo) animar(f, ex_sobe, 90, 0, mov::kDialogo);
 }
@@ -204,10 +205,10 @@ void montar() {
       proibir(antes.janela);
     }
     bool normal = g_cena == Cena::Normal;
-    bool avancou = normal && g_pilha.size() > g_fundura;
+    bool avancou = normal && !g_aba && g_pilha.size() > g_fundura;
     dedo::guardar(g_cena == Cena::Campainha ? mov::kGuardaCampainha : mov::kGuarda, avancou ? "voltar" : nullptr);
-    abre = antes.janela && ((normal && g_pilha.size() > g_fundura && !da_campainha) || g_cena == Cena::Campainha) && !de_dormir;
-    fecha = antes.janela && normal && !de_dormir && (da_campainha || g_pilha.size() < g_fundura);
+    abre = antes.janela && ((avancou && !da_campainha) || g_cena == Cena::Campainha) && !de_dormir;
+    fecha = antes.janela && normal && !de_dormir && (da_campainha || (!g_aba && g_pilha.size() < g_fundura));
     if (g_cena != Cena::Repouso) nevoa_para(tema::kFundo);
     g_palco = palco_novo(g_cena == Cena::Repouso ? tema::kPreto : tema::kFundo);
     g_tela_id = id;
@@ -241,7 +242,7 @@ void montar() {
   } else {
     preencher(g_palco.corpo);
   }
-  g_nova = false;
+  g_nova = g_aba = false;
   g_fundura = g_pilha.size();
   dialogo();
 }
@@ -289,6 +290,31 @@ void ir(T t, std::string a, std::string b) {
   refazer();
 }
 void voltar() { if (g_pilha.size() > 1) g_pilha.pop_back(); refazer(); }
+void aba(T t) {
+  g_pilha.assign(1, Lugar{});
+  if (t != T::Inicio) ir(t);
+  g_pilha.back().origem = {};
+  g_aba = true;
+}
+void aba_deck(int k) {
+  if (g_pilha.back().tela != T::Inicio) aba(T::Inicio);
+  por_pagina_atual(k);
+}
+std::string nome_anterior() {
+  if (g_pilha.size() < 2) return "";
+  auto& g = g_pilha[g_pilha.size() - 2];
+  switch (g.tela) {
+    case T::Inicio: return g_deck < (int)g_e->decks.size() ? g_e->decks[g_deck].nome : "Casa";
+    case T::Toques: return "Porta";
+    case T::Comodo:
+      for (auto& c : g_e->comodos) if (c.id == g.a) return c.nome;
+      return g_e->comodos.empty() ? "Aparelhos" : "Outros";
+    case T::Aparelho: return "Luz";
+    case T::Casa: return "Aparelhos";
+    case T::Decks: return "Painel";
+    default: return titulo_de(g);
+  }
+}
 void perguntar(Dialogo d) { g_dialogo = std::move(d); refazer(); }
 Intencao pedido(Intencao::Tipo t) { Intencao i; i.tipo = t; return i; }
 bool mandar(const Intencao& i) {
@@ -301,16 +327,16 @@ std::shared_ptr<const Imagem> foto(const std::string& t) { return g_lig.foto(t);
 void avisar(const std::string& s) {
   bool havia = g_aviso;
   if (g_aviso) lv_obj_delete(g_aviso);
-  auto n = caber(s, 392, 52, tema::corpo());
+  auto n = caber(s, 392, 44, tema::nome());
   lv_point_t t;
   lv_text_get_size(&t, s.c_str(), n.fonte, 0, 0, 392, LV_TEXT_FLAG_NONE);
-  int l = std::max<int>(t.x + 48, 160), a = n.altura + 26;
+  int l = std::max<int>(t.x + 48, 160), a = n.altura + 28;
   g_aviso = raiz_nova(lv_layer_top(), (tema::kL - l) / 2, 8, l, a, -1);
   Visual v;
   v.fundo = tema::kCartaoAlto;
-  v.borda = 0x4A4E53;
+  v.raio = 26;
   comecar(g_aviso);
-  texto(carta(g_aviso, "aviso", 0, 0, l, a, v), s, 22, 13, l - 44, n.fonte, tema::kTexto, LV_TEXT_ALIGN_CENTER, n.altura);
+  texto(carta(g_aviso, "aviso", 0, 0, l, a, v), s, 22, 14, l - 44, n.fonte, tema::kTexto, LV_TEXT_ALIGN_CENTER, n.altura);
   terminar(g_aviso);
   g_aviso_texto = s;
   g_aviso_ate = lv_tick_get() + 3000;
@@ -334,7 +360,7 @@ void iniciar(Ligacoes l) {
   }, LV_EVENT_ALL, nullptr);
   g_palco = palco_novo(tema::kFundo);
   comecar(g_palco.corpo);
-  texto(g_palco.corpo, "Ligando…", 0, 145, tema::kL, tema::nome(), tema::kTextoFraco, LV_TEXT_ALIGN_CENTER);  // E0
+  texto(g_palco.corpo, "Ligando…", 0, 145, tema::kL, tema::corpo(), tema::kTextoFraco, LV_TEXT_ALIGN_CENTER);  // E0
   terminar(g_palco.corpo);
   lv_display_add_event_cb(lv_display_get_default(), [](lv_event_t*) { medidor::inicio_desenho(); }, LV_EVENT_RENDER_START, nullptr);
 }
@@ -347,8 +373,8 @@ void passo(const EstadoUi& e) {
   }
   if (g_deck >= (int)e.decks.size()) g_deck = g_parte = 0;
   mov::ajustar(e.painel_cfg.reduzir_animacoes, e.painel_cfg.transicoes_simples);
-  if (tema::g_conjunto != (int)e.painel_cfg.destaque) {
-    tema::g_conjunto = (int)e.painel_cfg.destaque;
+  if (int n = de_noite(e.painel_cfg, e.hora_ms); tema::g_noite != n) {
+    tema::g_noite = n;
     lv_obj_invalidate(g_raiz);
     refazer();
   }

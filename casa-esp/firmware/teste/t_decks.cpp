@@ -5,6 +5,16 @@
 #include "mundo_falso.h"
 #include "tuya_protocolo.h"
 using namespace casa;
+namespace {
+Deck grade_cheia() {
+  Deck g; g.id = "painel"; g.nome = "Painel"; g.colunas = 4; g.linhas = 3;
+  auto por = [&](TipoBloco t, int c, int l, int w) { Bloco b; b.tipo = t; b.coluna = c; b.linha = l; b.largura = w; g.blocos.push_back(b); };
+  por(TipoBloco::Relogio, 0, 0, 2); por(TipoBloco::Clima, 2, 0, 1); por(TipoBloco::Conexao, 3, 0, 1);
+  for (int i = 0; i < 4; ++i) por(TipoBloco::Aparelho, i, 1, 1);
+  por(TipoBloco::UltimaVisita, 0, 2, 2); por(TipoBloco::ApagarTudo, 2, 2, 2);
+  return g;
+}
+}
 
 TEST_CASE("ids: a fonte vai na frente e nunca chega ao endereco da Tuya") {
   CHECK(com_fonte("tuya", "abc") == "tuya:abc");
@@ -28,6 +38,7 @@ TEST_CASE("decks: padrao, validacao e ida e volta em JSON") {
   REQUIRE(v.size() == 2);
   CHECK(v[0].tipo == TipoDeck::Comodos);
   CHECK(deck_valido(v[1]));
+  REQUIRE(deck_valido(grade_cheia())); v[1] = grade_cheia();
   JsonDocument d; por(d.to<JsonObject>(), v[1]);
   Deck x; REQUIRE(ler(d.as<JsonObjectConst>(), x));
   JsonDocument d2; por(d2.to<JsonObject>(), x);
@@ -43,13 +54,16 @@ TEST_CASE("decks: padrao, validacao e ida e volta em JSON") {
   CHECK_FALSE(ruim([](Deck& k) { k.blocos[3].aparelho_id = "ha:light.sala"; }));  // fonte ainda inexistente: guarda, a tela mostra "não encontrado"
 }
 TEST_CASE("sem clima o bloco some e o vizinho ocupa o lugar") {
-  Deck g = decks_padrao()[1];
+  Deck g = grade_cheia();
   ClimaUi c;
   auto v = blocos_visiveis(g, c);
   CHECK(v.size() == g.blocos.size() - 1);
   CHECK(v[0].largura == 3);
+  Deck p = decks_padrao()[1];  // bloco alto e nenhum relógio: vira relógio no mesmo lugar
+  v = blocos_visiveis(p, c);
+  CHECK(v.size() == p.blocos.size()); CHECK(v[0].tipo == TipoBloco::Relogio); CHECK(v[0].altura == 2);
   c.valido = true;
-  CHECK(blocos_visiveis(g, c).size() == g.blocos.size());
+  CHECK(blocos_visiveis(g, c).size() == g.blocos.size()); CHECK(blocos_visiveis(p, c)[0].tipo == TipoBloco::Clima);
 }
 TEST_CASE("decks: guardado estragado nao derruba o painel") {
   for (const char* g : {"[{\"id\":\"a\"}]", "[1,null]", "[{\"id\":\"casa\",\"nome\":\"x\",\"tipo\":\"grade\"}]", "[{\"id\":\"g\",\"nome\":\"G\",\"tipo\":\"grade\",\"blocos\":[{\"tipo\":\"foguete\",\"coluna\":0,\"linha\":0}]}]"}) {

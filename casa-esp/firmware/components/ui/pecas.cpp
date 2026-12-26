@@ -1,6 +1,7 @@
 // Peças usadas por várias telas, feitas com o que arvore.h oferece.
 #include <algorithm>
 #include <cctype>
+#include <cstring>
 #include "ui_interno.h"
 
 namespace ui {
@@ -26,19 +27,23 @@ bool cabe(const std::string& s, const lv_font_t* f, int l, int linhas) {
 }
 }  // namespace
 
+int largura_de(const std::string& s, const lv_font_t* f) { return (int)medir(s, f, LV_COORD_MAX).x; }
+
 Nome caber(const std::string& s, int l, int a, const lv_font_t* maior) {
   if (cabe(s, maior, l, 1)) return {maior, linha_de(maior)};
-  const lv_font_t* fs[] = {tema::corpo(), tema::apoio()};
-  for (auto* f : fs) if (cabe(s, f, l, 1)) return {f, linha_de(f)};
-  for (auto* f : fs) if (2 * linha_de(f) <= a && cabe(s, f, l, 2)) return {f, 2 * linha_de(f)};
+  const lv_font_t* fs[] = {tema::nome(), tema::apoio()};
+  for (auto* f : fs) {
+    if (linha_de(f) > linha_de(maior)) continue;
+    if (cabe(s, f, l, 1)) return {f, linha_de(f)};
+    if (2 * linha_de(f) <= a && cabe(s, f, l, 2)) return {f, 2 * linha_de(f)};
+  }
   const lv_font_t* f = tema::apoio();
-  return {f, 2 * linha_de(f) <= a ? 2 * linha_de(f) : linha_de(f)};
+  int q = std::clamp(a / linha_de(f), 1, 3);
+  return {f, q * linha_de(f)};
 }
 
 Nome caber_inteiro(const std::string& s, int l, int a) {
-  int h = medir(s, tema::nome(), l).y;
-  if (h <= std::min(a, 3 * linha_de(tema::nome()))) return {tema::nome(), h};
-  h = medir(s, tema::corpo(), l).y;
+  int h = medir(s, tema::corpo(), l).y;
   if (h <= a) return {tema::corpo(), h};
   return {tema::apoio(), std::min<int>(a, medir(s, tema::apoio(), l).y)};
 }
@@ -46,56 +51,129 @@ Nome caber_inteiro(const std::string& s, int l, int a) {
 lv_obj_t* botao(lv_obj_t* pai, int x, int y, int l, int a, const std::string& id, const std::string& r, Cb cb, bool pr, int32_t fundo, uint32_t letra, const char* ic) {
   Visual v;
   v.fundo = fundo;
-  v.raio = tema::kRaioMenor + 2;
+  v.raio = std::min(a / 2, 28);
   lv_obj_t* o = carta(pai, id, x, y, l, a, v);
-  int util = l - 8 - (ic ? 34 : 0);
-  auto n = caber(r, util, a - 8, tema::corpo());
+  int util = l - 16 - (ic ? 32 : 0);
+  auto n = caber(r, util, a - 8, tema::nome());
   if (ic) {
-    int t = std::min<int>(medir(r, n.fonte, util).x, util), x0 = (l - t - 34) / 2;
-    simbolo(o, ic, x0 + 12, a / 2, letra, tema::icone_menor());
-    texto(o, r, x0 + 34, (a - n.altura) / 2, t + 2, n.fonte, letra, LV_TEXT_ALIGN_LEFT, n.altura);
+    int t = std::min<int>(medir(r, n.fonte, util).x, util), x0 = (l - t - 32) / 2;
+    simbolo(o, ic, x0 + 11, a / 2, letra, tema::icone_menor());
+    texto(o, r, x0 + 32, (a - n.altura) / 2, t + 2, n.fonte, letra, LV_TEXT_ALIGN_LEFT, n.altura);
   } else {
-    texto(o, r, 4, (a - n.altura) / 2, l - 8, n.fonte, letra, LV_TEXT_ALIGN_CENTER, n.altura);
+    texto(o, r, 8, (a - n.altura) / 2, l - 16, n.fonte, letra, LV_TEXT_ALIGN_CENTER, n.altura);
   }
   alvo(o, id, std::move(cb), pr);
   return o;
 }
-lv_obj_t* botao_icone(lv_obj_t* pai, int x, int y, int l, int a, const std::string& id, const char* ic, Cb cb, bool pr, int32_t fundo, uint32_t letra) {
+lv_obj_t* botao_icone(lv_obj_t* pai, int x, int y, int l, int a, const std::string& id, const char* ic, Cb cb, int folga, int32_t fundo, uint32_t letra) {
   Visual v;
   v.fundo = fundo;
-  v.raio = tema::kRaioMenor + 2;
+  v.raio = a / 2;
+  v.folga = folga;
   lv_obj_t* o = carta(pai, id, x, y, l, a, v);
-  simbolo(o, ic, l / 2, a / 2, letra);
-  alvo(o, id, std::move(cb), pr);
+  simbolo(o, ic, l / 2, a / 2, letra, tema::icone_menor());
+  alvo(o, id, std::move(cb));
   return o;
 }
 void topo(lv_obj_t* pai, const std::string& t, int direita) {
-  botao_icone(pai, 0, 0, tema::kAlvoPrincipal, tema::kAlvo, "voltar", tema::kVoltar, voltar, false, -1);
-  int l = tema::kL - tema::kAlvoPrincipal - tema::kMargem - direita - (direita ? 8 : 0);
-  auto n = caber(t, l, tema::kAlvo);
-  texto(pai, t, tema::kAlvoPrincipal, (tema::kAlvo - n.altura) / 2, l, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura);
+  std::string de = nome_anterior();
+  int tl = largura_de(t, tema::titulo()), dl = largura_de(de, tema::corpo()), m = tema::kTopo / 2 + 2;
+  auto sobra = [&](int esq) { return tema::kL - esq - std::max(direita, 12) - 12; };
+  if (dl > 120 || tl > sobra(dl + 40)) { de = "Voltar"; dl = largura_de(de, tema::corpo()); }
+  if (tl > sobra(dl + 40)) { de.clear(); dl = 12; }  // só a seta: o título vale mais
+  int esq = dl + 40;
+  Visual v;
+  v.fundo = -1;
+  v.raio = tema::kRaioMenor;
+  lv_obj_t* o = carta(pai, "voltar", 2, 0, std::max(esq, 64), tema::kTopo, v);
+  simbolo(o, tema::kVoltar, 20, m, tema::kAcao);
+  texto(o, de, 32, m - linha_de(tema::corpo()) / 2, dl + 4, tema::corpo(), tema::kAcao);
+  alvo(o, "voltar", voltar);
+  int x = esq + 6, l = sobra(esq) + 4, meio = std::min(tema::kL / 2 - x, tema::kL / 2 - std::max(direita, 12) - 6);
+  if (tl <= 2 * meio) { x = tema::kL / 2 - meio; l = 2 * meio; }
+  auto n = caber(t, l, 44, tema::titulo());
+  texto(pai, t, x, m - n.altura / 2, l, n.fonte, tema::kTexto, LV_TEXT_ALIGN_CENTER, n.altura);
+}
+
+// ------------------------------------------------------------------ peça: bolha do ícone, nome e estado
+lv_obj_t* peca(lv_obj_t* pai, const std::string& chave, int x, int y, int l, int a, const Peca& p) {
+  const auto& d = tema::d();
+  int lh = linha_de(tema::apoio());
+  bool mini = l < 150, alto = a >= 140 || (mini && a >= 90), aceso = p.aceso;
+  Visual v;
+  v.aceso = aceso;
+  v.tom = (int32_t)p.tom;
+  v.circulo = p.colorida ? misturar(tema::kPreto, p.tom, d.selo) : tema::kBolha;
+  v.pendente = p.pendente;
+  v.erro = p.ruim && p.erro;
+  v.ir = std::min(tema::kCirculo, a / 2 - 6);
+  v.ix = (alto ? tema::kRecuo : 12) + v.ir;
+  v.iy = alto ? tema::kRecuo + v.ir : a / 2;
+  lv_obj_t* o = carta(pai, chave, x, y, l, a, v);
+  simbolo(o, p.icone, v.ix, v.iy, p.colorida ? tema::kBranco : p.apagada ? tema::kInativo : tema::kSimbolo, tema::icone_menor(), tema::kBranco);
+  uint32_t fraco = p.ruim ? tema::kProblema : tema::kTextoFraco;
+  int32_t aceso_fraco = p.ruim ? 0xB3261E : (int32_t)d.sobre_fraco;
+  if (!alto) {
+    int tx = v.ix + v.ir + 11, util = l - tx - std::max(p.livre, 10);
+    auto n = caber(p.nome, util, a - lh - 4);
+    std::string e = o_que_couber(p.estado, p.curto.empty() ? p.estado : p.curto, util, a - n.altura - 10);
+    int eh = e.empty() ? 0 : altura_estado(e, util, a - n.altura - 10), t = (a - n.altura - eh) / 2;
+    texto(o, p.nome, tx, t, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura, d.sobre);
+    texto(o, e, tx, t + n.altura, util, tema::apoio(), fraco, LV_TEXT_ALIGN_LEFT, eh, aceso_fraco);
+    return o;
+  }
+  int rec = tema::kRecuo, util = l - 2 * rec, cima = v.iy + v.ir + 4, livre = a - cima - rec - linha_de(tema::nome());
+  std::string e = o_que_couber(p.estado, p.curto.empty() ? p.estado : p.curto, util, livre);
+  int eh = e.empty() ? 0 : altura_estado(e, util, livre), ye = a - rec - eh + 2;
+  auto n = caber(p.nome, util, ye - cima);
+  texto(o, p.nome, rec, ye - n.altura, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura, d.sobre);
+  texto(o, e, rec, ye, util, tema::apoio(), fraco, LV_TEXT_ALIGN_LEFT, eh, aceso_fraco);
+  int hv = linha_de(tema::grande());
+  if (!p.valor.empty() && ye - n.altura - hv >= cima) texto(o, p.valor, rec, ye - n.altura - hv - 2, util, tema::grande(), tema::kTexto, LV_TEXT_ALIGN_LEFT, 0, d.sobre);
+  return o;
 }
 
 // ------------------------------------------------------------------ listas
 namespace {
 constexpr int kLinhaL = tema::kL - 2 * tema::kMargem;
-constexpr int kLinhaA = tema::kAlvoPrincipal;
-lv_obj_t* fila(lv_obj_t* l, const std::string& chave, const Visual& v, int a = kLinhaA) {
+constexpr int kLinhaA = tema::kAlvo;
+lv_obj_t* fila(lv_obj_t* l, const std::string& chave, bool icone, int a = kLinhaA) {
   int& y = fluxo(l);
+  Visual v;
+  v.item = true;
+  v.raio = tema::kRaioMenor;
+  v.divisa = icone ? 58 : 16;
   lv_obj_t* o = carta(l, chave, tema::kMargem, y, kLinhaL, a, v);
   lv_obj_set_snappable(o, true);
-  y += a + 6;
+  y += a;
   return o;
 }
-Visual v_fila(bool toca) {
-  Visual v;
-  v.raio = tema::kRaioMenor + 2;
-  if (!toca) v.fundo = -1;  // só informa: sem superfície de botão
-  return v;
+int selo(lv_obj_t* o, const char* ic) {  // o quadrinho colorido; devolve onde o texto começa
+  if (!ic) return 16;
+  lv_obj_t* q = caixa(o, 14, (kLinhaA - 32) / 2, 32, 32, (int32_t)cor_do_icone(ic), 9, "selo");
+  simbolo(q, ic, 16, 16, tema::kBranco, tema::icone_menor());
+  return 58;
+}
+// Nome à esquerda; o valor vai à direita se couber, senão embaixo.
+void nome_valor(lv_obj_t* o, const std::string& t, const std::string& v, int x, int util, uint32_t c = tema::kTexto) {
+  if (v.empty()) {
+    auto n = caber(t, util, kLinhaA - 8);
+    texto(o, t, x, (kLinhaA - n.altura) / 2, util, n.fonte, c, LV_TEXT_ALIGN_LEFT, n.altura);
+    return;
+  }
+  int tl = largura_de(t, tema::nome()), vl = largura_de(v, tema::apoio());
+  if (tl + vl + 20 <= util) {
+    texto(o, t, x, (kLinhaA - linha_de(tema::nome())) / 2, tl + 2, tema::nome(), c);
+    texto(o, v, x + util - vl - 2, (kLinhaA - linha_de(tema::apoio())) / 2, vl + 2, tema::apoio(), tema::kTextoFraco, LV_TEXT_ALIGN_RIGHT);
+    return;
+  }
+  auto n = caber(t, util, 20), k = caber(v, util, 18, tema::apoio());
+  texto(o, t, x, 9, util, n.fonte, c);
+  texto(o, v, x, 30, util, k.fonte, tema::kTextoFraco);
 }
 }  // namespace
-lv_obj_t* lista(lv_obj_t* pai, int y) {
-  lv_obj_t* o = caixa(pai, 0, y, tema::kL, tema::kA - y, -1, 0, "lista");
+lv_obj_t* lista(lv_obj_t* pai, int y, int a) {
+  lv_obj_t* o = caixa(pai, 0, y, tema::kL, a > 0 ? a : tema::kA - y, -1, 0, "lista");
   lv_obj_set_scrollable(o, true);
   lv_obj_set_clickable(o, true);
   lv_obj_set_scroll_dir(o, LV_DIR_VER);
@@ -104,67 +182,63 @@ lv_obj_t* lista(lv_obj_t* pai, int y) {
   if (lv_obj_get_style_pad_bottom(o, LV_PART_MAIN) != tema::kMargem) lv_obj_set_style_pad_bottom(o, tema::kMargem, 0);
   return o;
 }
-lv_obj_t* linha(lv_obj_t* l, const std::string& id, const std::string& t, const std::string& v, Cb cb, const char* ic, bool marcado) {
+lv_obj_t* linha(lv_obj_t* l, const std::string& id, const std::string& t, const std::string& v, Cb cb, const char* ic, bool perigo) {
   bool toca = (bool)cb;
-  lv_obj_t* o = fila(l, id.empty() ? "i/" + t : id, v_fila(toca));
-  int x = tema::kRecuo + 2;
-  if (ic) { simbolo(o, ic, 30, kLinhaA / 2, marcado ? tema::d().realce : tema::kTextoFraco); x = 58; }
-  int util = kLinhaL - x - (toca ? 40 : tema::kRecuo);
-  if (v.empty()) {
-    auto n = caber(t, util, kLinhaA - 8, tema::corpo());
-    texto(o, t, x, (kLinhaA - n.altura) / 2, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura);
-  } else {
-    texto(o, t, x, 8, util, tema::corpo());
-    texto(o, v, x, 34, util, tema::apoio(), tema::kTextoFraco);
-  }
-  if (toca) { simbolo(o, tema::kSeta, kLinhaL - 24, kLinhaA / 2, tema::kTextoFraco, tema::icone_menor()); alvo(o, id, std::move(cb)); }
+  lv_obj_t* o = fila(l, id.empty() ? "i/" + t : id, ic);
+  int x = selo(o, ic);
+  nome_valor(o, t, v, x, kLinhaL - x - (toca ? 38 : 16), perigo ? tema::kProblema : tema::kTexto);
+  if (toca) { simbolo(o, tema::kSeta, kLinhaL - 20, kLinhaA / 2, tema::kInativo, tema::icone_menor()); alvo(o, id, std::move(cb)); }
   return o;
 }
-void linha_liga(lv_obj_t* l, const std::string& id, const std::string& t, bool on, Cb cb, const std::string& detalhe) {
-  lv_obj_t* o = fila(l, id, v_fila(true));
-  int util = kLinhaL - tema::kRecuo - 96;
-  auto n = caber(t, util, detalhe.empty() ? kLinhaA - 8 : 28, tema::corpo());
-  texto(o, t, tema::kRecuo + 2, detalhe.empty() ? (kLinhaA - n.altura) / 2 : 8, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura);
-  if (!detalhe.empty()) texto(o, detalhe, tema::kRecuo + 2, 34, util, tema::apoio(), tema::kTextoFraco);
+void linha_liga(lv_obj_t* l, const std::string& id, const std::string& t, bool on, Cb cb, const std::string& detalhe, const char* ic) {
+  lv_obj_t* o = fila(l, id, ic);
+  int x = selo(o, ic);
+  nome_valor(o, t, detalhe, x, kLinhaL - x - 84);
   Visual p;
   p.pilula = true;
   p.aceso = on;
-  carta(o, "pilula", kLinhaL - 72, (kLinhaA - 32) / 2, 58, 32, p);
+  carta(o, "pilula", kLinhaL - 66, (kLinhaA - 32) / 2, 52, 32, p);
   alvo(o, id, std::move(cb));
 }
 void linha_escolha(lv_obj_t* l, const std::string& id, const std::string& t, bool esta, Cb cb, const char* ic, const std::string& detalhe) {
-  Visual v = v_fila(true);
-  if (esta) { v.borda = tema::d().realce; v.fundo = tema::kCartao; }
-  lv_obj_t* o = fila(l, id, v);
-  int x = tema::kRecuo + 2;
-  if (ic) { simbolo(o, ic, 30, kLinhaA / 2, esta ? tema::d().realce : tema::kTextoFraco); x = 58; }
-  int util = kLinhaL - x - 52;
-  auto n = caber(t, util, detalhe.empty() ? kLinhaA - 8 : 28, tema::corpo());
-  texto(o, t, x, detalhe.empty() ? (kLinhaA - n.altura) / 2 : 8, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura);
-  if (!detalhe.empty()) texto(o, detalhe, x, 34, util, tema::apoio(), tema::kTextoFraco);
-  if (esta) simbolo(o, tema::kCerto, kLinhaL - 28, kLinhaA / 2, tema::d().realce);
+  lv_obj_t* o = fila(l, id, ic);
+  int x = selo(o, ic);
+  nome_valor(o, t, detalhe, x, kLinhaL - x - 50);
+  simbolo(o, esta ? tema::kCerto : "", kLinhaL - 26, kLinhaA / 2, tema::kAcao, tema::icone_menor());
   alvo(o, id, std::move(cb));
 }
 void linha_ajuste(lv_obj_t* l, const std::string& id, const std::string& t, const std::string& v, Cb menos, Cb mais) {
-  lv_obj_t* o = fila(l, "a/" + id, v_fila(false));
-  texto(o, t, tema::kRecuo + 2, (kLinhaA - linha_de(tema::corpo())) / 2, 220, tema::corpo());
-  botao_icone(o, kLinhaL - 214, 0, 66, kLinhaA, id + "_menos", tema::kMenos, std::move(menos));
-  texto(o, v, kLinhaL - 148, (kLinhaA - linha_de(tema::corpo())) / 2, 82, tema::corpo(), tema::kTexto, LV_TEXT_ALIGN_CENTER);
-  botao_icone(o, kLinhaL - 66, 0, 66, kLinhaA, id + "_mais", tema::kMais, std::move(mais));
+  lv_obj_t* o = fila(l, "a/" + id, false);
+  texto(o, t, 16, (kLinhaA - linha_de(tema::nome())) / 2, 220, tema::nome());
+  botao_icone(o, kLinhaL - 204, 0, 64, kLinhaA, id + "_menos", tema::kMenos, std::move(menos), 8, tema::kBolha);
+  texto(o, v, kLinhaL - 140, (kLinhaA - linha_de(tema::nome())) / 2, 76, tema::nome(), tema::kTexto, LV_TEXT_ALIGN_CENTER);
+  botao_icone(o, kLinhaL - 64, 0, 64, kLinhaA, id + "_mais", tema::kMais, std::move(mais), 8, tema::kBolha);
 }
 void paragrafo(lv_obj_t* l, const std::string& s, uint32_t c) {
   int& y = fluxo(l);
-  int util = kLinhaL - 2 * tema::kRecuo, a = medir(s, tema::apoio(), util).y;
-  texto(l, s, tema::kMargem + tema::kRecuo + 2, y + 6, util, tema::apoio(), c, LV_TEXT_ALIGN_LEFT, a);
-  y += a + 16;
+  int util = kLinhaL - 32, a = medir(s, tema::apoio(), util).y;
+  if (y) y += 6;
+  texto(l, s, tema::kMargem + 16, y + 6, util, tema::apoio(), c, LV_TEXT_ALIGN_LEFT, a);
+  y += a + 14;
 }
-void vazio(lv_obj_t* p, int y, int a, const char* ic, const std::string& s) {
-  int h = medir(s, tema::corpo(), 360).y, t = y + (a - h - 64) / 2;
-  simbolo(p, ic, tema::kL / 2, t + 22, tema::kTextoFraco, tema::icone_grande());
-  texto(p, s, (tema::kL - 360) / 2, t + 64, 360, tema::corpo(), tema::kTexto, LV_TEXT_ALIGN_CENTER, h);
+void vazio(lv_obj_t* p, int y, int a, const char* ic, const std::string& s, const char* id, const char* rotulo, Cb cb) {
+  int h = medir(s, tema::corpo(), 380).y, b = id ? tema::kAlvo + 18 : 0, t = y + std::max(0, (a - h - 58 - b) / 2);
+  simbolo(p, ic, tema::kL / 2, t + 22, tema::kInativo, tema::icone_grande());
+  texto(p, s, (tema::kL - 380) / 2, t + 58, 380, tema::corpo(), tema::kTextoFraco, LV_TEXT_ALIGN_CENTER, h);
+  if (id) botao(p, tema::kL / 2 - 120, t + 58 + h + 18, 240, tema::kAlvo, id, rotulo, std::move(cb), false, tema::kAcao, tema::kBranco);
 }
 
 // ------------------------------------------------------------------ ícones
+uint32_t cor_do_icone(const char* ic) {
+  static const struct { const char* i; uint32_t c; } t[] = {
+      {tema::kLampada, tema::kLaranja}, {tema::kFita, tema::kLaranja}, {tema::kTomada, tema::kVerde}, {tema::kAr, tema::kCiano}, {tema::kTv, tema::kAzul}, {tema::kSino, tema::kVermelho}, {tema::kEnergia, tema::kVerde},
+      {tema::kSofa, tema::kLaranja}, {tema::kTalheres, tema::kVerde}, {tema::kCafe, tema::kVerde}, {tema::kMesa, tema::kAzul}, {tema::kCama, tema::kAnil}, {tema::kBrinquedo, tema::kRoxo},
+      {tema::kBanho, tema::kCiano}, {tema::kLavar, tema::kCiano}, {tema::kPlanta, tema::kVerde}, {tema::kArvore, tema::kVerde}, {tema::kPorta, tema::kRoxo}, {tema::kCasa, tema::kAzul},
+      {tema::kWifi, tema::kAzul}, {tema::kSol, tema::kLaranja}, {tema::kGota, tema::kAzul}, {tema::kTermometro, tema::kCiano}, {tema::kBateria, tema::kVerde}, {tema::kMais, tema::kAcao},
+      {tema::kAtualizar, tema::kAnil}, {tema::kGrade, tema::kAnil}, {tema::kXis, tema::kVermelho}, {tema::kAtencao, tema::kVermelho}, {tema::kCamera, tema::kVerde}, {tema::kOlho, tema::kAnil}};
+  for (auto& k : t) if (!std::strcmp(k.i, ic)) return k.c == tema::kCiano ? 0x32ADE6 : k.c;  // branco sobre ciano claro não se lê
+  return tema::kCinza;
+}
 const char* icone_de(const std::string& s) {
   if (s == "sensor") return tema::kTermometro;
   return s == "lampada" ? tema::kLampada : s == "tomada" ? tema::kTomada : s == "ar" ? tema::kAr : s == "campainha" ? tema::kSino : tema::kEnergia;
@@ -179,7 +253,7 @@ const char* icone_comodo(const std::string& nome) {
     } else s += (char)std::tolower(c);
   }
   static const struct { const char *parte, *icone; } t[] = {
-      {"jantar", tema::kTalheres}, {"sala", tema::kSofa}, {"estar", tema::kSofa}, {"tv", tema::kSofa}, {"cozinha", tema::kTalheres}, {"copa", tema::kCafe},
+      {"jantar", tema::kTalheres}, {"sala", tema::kSofa}, {"estar", tema::kSofa}, {"tv", tema::kTv}, {"cozinha", tema::kTalheres}, {"copa", tema::kCafe},
       {"crianca", tema::kBrinquedo}, {"bebe", tema::kBrinquedo}, {"filh", tema::kBrinquedo}, {"quarto", tema::kCama}, {"suite", tema::kCama}, {"escritorio", tema::kMesa},
       {"estudo", tema::kMesa}, {"trabalho", tema::kMesa}, {"banh", tema::kBanho}, {"lavabo", tema::kBanho}, {"garagem", tema::kCarro}, {"varanda", tema::kPlanta},
       {"sacada", tema::kPlanta}, {"quintal", tema::kArvore}, {"jardim", tema::kArvore}, {"servico", tema::kLavar}, {"lavanderia", tema::kLavar},
@@ -187,9 +261,17 @@ const char* icone_comodo(const std::string& nome) {
   for (auto& k : t) if (s.find(k.parte) != std::string::npos) return k.icone;
   return tema::kCasa;
 }
+const char* icone_do_aparelho(const Aparelho& a) {
+  std::string n = a.nome;
+  for (auto& c : n) c = (char)std::tolower((unsigned char)c);
+  if (a.icone == "lampada" && (n.find("fita") != std::string::npos || n.find("led") != std::string::npos)) return tema::kFita;
+  if ((a.icone == "outro" || a.icone == "tomada") && (" " + n + " ").find(" tv ") != std::string::npos) return tema::kTv;
+  return icone_de(a.icone);
+}
 const char* icone_ceu(TempoCeu c, bool dia) {
   switch (c) {
     case TempoCeu::Limpo: return dia ? tema::kSol : tema::kLua;
+    case TempoCeu::Parcial: return dia ? tema::kSolNuvem : tema::kLuaNuvem;
     case TempoCeu::Neblina: return tema::kNevoa;
     case TempoCeu::Garoa:
     case TempoCeu::Chuva: return tema::kChuva;
@@ -198,6 +280,7 @@ const char* icone_ceu(TempoCeu c, bool dia) {
     default: return tema::kNuvem;
   }
 }
+uint32_t cor_ceu(TempoCeu c, bool dia) { return c == TempoCeu::Limpo || c == TempoCeu::Parcial ? dia ? tema::kAmarelo : tema::kSimbolo : c == TempoCeu::Chuva || c == TempoCeu::Garoa ? tema::kCiano : tema::kSimbolo; }
 
 // ------------------------------------------------------------------ foto
 namespace {
@@ -230,9 +313,9 @@ int desenhar_foto(lv_obj_t* p, int x, int y, int l, int a, const ToqueUi& t) {
   if (!img || img->largura <= 0 || img->altura <= 0) return 0;
   int fl = l, fa = l * img->altura / img->largura;
   if (fa > a) { fa = a; fl = a * img->largura / img->altura; }
-  // No máximo 1,5 vez: acima disso só amplia o borrão.
-  if (fl * 2 > img->largura * 3) { fl = img->largura * 3 / 2; fa = img->altura * 3 / 2; }
-  lv_obj_t* j = caixa(p, x + (l - fl) / 2, y, fl, fa, tema::kFundo, 0, "foto/" + t.id);  // a janela por onde a foto se abre
+  // No máximo o dobro: acima disso só amplia o borrão.
+  if (fl > img->largura * 2) { fl = img->largura * 2; fa = img->altura * 2; }
+  lv_obj_t* j = caixa(p, x + (l - fl) / 2, y + (a - fa) / 2, fl, fa, tema::kFundo, 0, "foto/" + t.id);  // a janela por onde a foto se abre
   bool novo;
   // A imagem fica viva enquanto o objeto existir.
   struct Guarda { std::shared_ptr<const Imagem> img; uint16_t* maior; lv_image_dsc_t d; };
@@ -284,22 +367,7 @@ std::optional<int> intensidade_pct(const Aparelho& a) {
   if (u.cor()) if (auto c = cor_atual(*u.l.cor)) return std::max(1, c->v);
   return brilho_pct(a);
 }
-uint32_t cor_da_luz(const Aparelho& a) {
-  auto u = ler_luz(a);
-  if (u.cor()) {
-    auto c = u.l.cor->desejado ? ler_cor(*u.l.cor, *u.l.cor->desejado) : std::nullopt;
-    if (!c) c = cor_atual(*u.l.cor);
-    lv_color_t k = lv_color_hsv_to_rgb((uint16_t)c->h, (uint8_t)c->s, 100);
-    return (uint32_t)k.red << 16 | (uint32_t)k.green << 8 | k.blue;
-  }
-  if (!u.l.branco || (!u.em.empty() && u.em != "white")) return tema::d().cheio;
-  auto& b = *u.l.branco;
-  auto& v = b.desejado ? b.desejado : b.confirmado;
-  auto* n = v ? std::get_if<int64_t>(&*v) : nullptr;
-  if (!n) return tema::d().cheio;
-  int k = para_pct(b, *n) * 512 / 100;
-  return k < 256 ? misturar(tema::kLuzQuente, tema::kLuzNeutra, k) : misturar(tema::kLuzNeutra, tema::kLuzFria, k - 256);
-}
+uint32_t cor_do_tom(int pct) { return pct < 50 ? misturar(0xFFB340, 0xFFF1DC, pct * 256 / 50) : misturar(0xFFF1DC, 0xBBD9FF, (pct - 50) * 256 / 50); }
 
 // ------------------------------------------------------------------ cartão de aparelho
 std::string o_que_couber(const std::string& longo, const std::string& curto, int l, int a) {
@@ -310,59 +378,34 @@ int altura_estado(const std::string& s, int l, int a) {
   return 2 * lh <= a && !cabe(s, tema::apoio(), l, 1) ? 2 * lh : lh;
 }
 void cartao_controle(lv_obj_t* pai, int x, int y, int l, int a, const Aparelho& ap, const Controle* c, const std::string& id) {
-  const auto& d = tema::d();
   auto* v = c && c->confirmado ? std::get_if<bool>(&*c->confirmado) : nullptr;
-  bool aceso = v && *v && ap.online, mini = l < 170, alto = a >= 190, deitado = !mini && a < 108;
-  bool detalhe = !mini && !deitado && c;  // sem controle, o cartão todo já abre a tela
-  std::string e = txt::estado(ap, c);
-  std::string curto = txt::estado(ap, c, true);  // "Ligada?" onde a frase não cabe
-  if (mini) e = curto;
-  bool falhou = c && ap.online && ciclo(*c) == Ciclo::Falhou;
-  int pct = aceso ? intensidade_pct(ap).value_or(-1) : -1;  // -1: não tem
-  bool varias = c && interruptores(ap).size() > 1;
-  if (varias && !mini) { e = txt::nome_controle(*c) + " · " + e; curto = txt::nome_controle(*c) + " · " + curto; }
-  else if (pct >= 0 && !alto && !mini && e == "Ligada") e += " · " + std::to_string(pct) + "%";
-  Visual vis;
-  vis.aceso = aceso;
-  vis.pendente = c && c->desejado.has_value();
-  vis.erro = falhou;
-  bool justo = a < 130;
-  vis.ir = mini ? 0 : std::min(justo && !deitado ? 20 : tema::kCirculo, a / 2 - 8);
-  int rec = deitado ? 8 : justo ? 10 : tema::kRecuo;
-  if (mini) { vis.ix = 24; vis.iy = 21; vis.raio = tema::kRaioMenor + 2; }
-  else if (deitado) { vis.ix = rec + vis.ir; vis.iy = a / 2; }
-  else { vis.ix = rec + vis.ir; vis.iy = rec + vis.ir; }
-  lv_obj_t* o = carta(pai, id, x, y, l, a, vis);
-  const char* ic = !ap.online ? tema::kSemWifi : icone_de(ap.icone);
-  uint32_t fraco = falhou || !ap.online ? tema::kProblema : tema::kTextoFraco;
-  simbolo(o, ic, vis.ix, vis.iy, ap.online ? tema::kTexto : tema::kTextoFraco, tema::icone(), d.sobre);
-  int lh = linha_de(tema::apoio());
-  if (mini) {
-    texto(o, ap.nome, 10, a - 2 * lh - 2, l - 16, tema::apoio(), tema::kTexto, LV_TEXT_ALIGN_LEFT, 0, d.sobre);
-    texto(o, e, 10, a - lh - 3, l - 16, tema::apoio(), fraco, LV_TEXT_ALIGN_LEFT, 0, d.sobre_fraco);
-  } else if (deitado) {
-    int tx = vis.ix + vis.ir + 12, util = l - tx - 10;
-    auto n = caber(ap.nome, util, a - lh - 6);
-    e = o_que_couber(e, curto, util, a - n.altura - 4);
-    int eh = altura_estado(e, util, a - n.altura - 4), t = (a - n.altura - eh) / 2;
-    texto(o, ap.nome, tx, t, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura, d.sobre);
-    texto(o, e, tx, t + n.altura, util, tema::apoio(), fraco, LV_TEXT_ALIGN_LEFT, eh, d.sobre_fraco);
-  } else {
-    int util = l - 2 * rec, livre = a - vis.iy - vis.ir - rec - 28;
-    e = o_que_couber(e, curto, l - rec - 6, livre);
-    int eh = altura_estado(e, l - rec - 6, livre), ye = a - rec - eh + 4;
-    auto n = caber(ap.nome, util, ye - (vis.iy + vis.ir) - 2);
-    texto(o, ap.nome, rec, ye - n.altura, util, n.fonte, tema::kTexto, LV_TEXT_ALIGN_LEFT, n.altura, d.sobre);
-    std::string valor = pct >= 0 && !vis.pendente ? std::to_string(pct) + "%" : "";
-    if (!c && ap.online) {  // sensor: a temperatura é o que interessa
-      auto ls = leituras(ap);
-      auto* t = achar_leitura(ls, TipoLeitura::Temperatura);
-      auto* um = achar_leitura(ls, TipoLeitura::Umidade);
-      if (alto && t && !t->velha) { e = um ? "Umidade " + um->texto : "Temperatura"; valor = t->texto; if (auto k = valor.find(" °C"); k != std::string::npos) valor = valor.substr(0, k) + "°"; }
-    }
-    texto(o, e, rec, ye, l - rec - 6, tema::apoio(), fraco, LV_TEXT_ALIGN_LEFT, eh, d.sobre_fraco);
-    if (alto && !valor.empty()) texto(o, valor, rec, ye - n.altura - 50, util, tema::grande(), tema::kTexto, LV_TEXT_ALIGN_LEFT, 0, d.sobre);
+  Peca p;
+  p.aceso = v && *v && ap.online;
+  p.nome = ap.nome;
+  p.estado = txt::estado(ap, c);
+  p.curto = txt::estado(ap, c, true);  // "Ligada?" onde a frase não cabe
+  p.erro = c && ap.online && ciclo(*c) == Ciclo::Falhou;
+  p.ruim = p.erro || !ap.online;
+  p.pendente = c && c->desejado.has_value();
+  p.apagada = !ap.online;
+  p.icone = !ap.online ? tema::kSemWifi : icone_do_aparelho(ap);
+  p.tom = cor_do_icone(p.icone);
+  int pct = p.aceso ? intensidade_pct(ap).value_or(-1) : -1;  // -1: não tem
+  if (c && interruptores(ap).size() > 1) { p.estado = txt::nome_controle(*c) + " · " + p.estado; p.curto = txt::nome_controle(*c) + " · " + p.curto; }
+  else if (pct >= 0 && p.estado == "Ligada") {
+    if (a >= 140) p.valor = std::to_string(pct) + "%"; else p.estado = p.curto = std::to_string(pct) + "%";
   }
+  if (!c && ap.online) {  // sensor: a temperatura é o que interessa
+    auto ls = leituras(ap);
+    auto* t = achar_leitura(ls, TipoLeitura::Temperatura);
+    auto* um = achar_leitura(ls, TipoLeitura::Umidade);
+    if (a >= 140 && t && !t->velha) { p.estado = um ? "Umidade " + um->texto : "Temperatura"; p.valor = t->texto; if (auto k = p.valor.find(" °C"); k != std::string::npos) p.valor = p.valor.substr(0, k) + "°"; }
+  }
+  // Só há o que ajustar se o aparelho declara mais do que ligar e desligar.
+  size_t mexe = std::count_if(ap.controles.begin(), ap.controles.end(), [](auto& k) { return k.tipo != TipoControle::SoLeitura; });
+  bool detalhe = c && l >= 150 && mexe > interruptores(ap).size();
+  if (detalhe) p.livre = tema::kAlvoMenor - 4;
+  lv_obj_t* o = peca(pai, id, x, y, l, a, p);
   std::string aid = ap.id, cod = c ? c->codigo : "";
   alvo(o, id, [aid, cod] {
     const Aparelho* k = achar_aparelho(est().aparelhos, aid);
@@ -373,8 +416,9 @@ void cartao_controle(lv_obj_t* pai, int x, int y, int l, int a, const Aparelho& 
     Visual b;
     b.fundo = -1;
     b.raio = tema::kRaio;
-    lv_obj_t* q = carta(o, "detalhes", l - tema::kAlvo, 0, tema::kAlvo, tema::kAlvo, b);
-    simbolo(q, tema::kControles, tema::kAlvo / 2, tema::kAlvo / 2, tema::kTextoFraco, tema::icone_menor(), d.sobre);
+    int h = a >= 140 ? tema::kAlvo : a;
+    lv_obj_t* q = carta(o, "detalhes", l - tema::kAlvoMenor, 0, tema::kAlvoMenor, h, b);
+    simbolo(q, tema::kControles, tema::kAlvoMenor / 2 - 2, a >= 140 ? 34 : h / 2, tema::kCinza, tema::icone_menor(), tema::d().sobre_fraco);
     alvo(q, id + "/detalhes", [aid] { ir(T::Aparelho, aid); });
   }
 }
@@ -465,11 +509,9 @@ void levar_pagina(lv_obj_t* o, int i, bool desliza) {
 }
 void pontos(lv_obj_t* p, int y, int n, int atual) {
   if (n < 2) return;
-  int l = 22 + (n - 1) * 14, x = (tema::kL - l) / 2;
+  int l = 6 + (n - 1) * 14, x = (tema::kL - l) / 2;
   for (int i = 0; i < n; ++i) {
-    int k = i == atual ? 22 : 8;
-    caixa(p, x, y, k, 5, i == atual ? tema::kTexto : tema::kBorda, 3, "ponto" + std::to_string(i));
-    x += k + 6;
+    caixa(p, x + i * 14, y, 6, 6, i == atual ? tema::kTexto : tema::kInativo, 3, "ponto" + std::to_string(i));
   }
 }
 }  // namespace ui
