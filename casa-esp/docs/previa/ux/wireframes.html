@@ -1,0 +1,157 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Casa: três estruturas (wireframes)</title>
+<style>
+body{margin:0;background:#d4d4d4;color:#111;font:16px/1.4 Inter,system-ui,sans-serif}
+main{padding:24px}section{width:max-content;padding:20px 20px 40px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:26px;margin:0}p{margin:4px 0 0;max-width:1450px}
+.folha{display:grid;grid-template-columns:repeat(3,480px);gap:22px 20px;margin-top:18px}
+figure{margin:0}figcaption{height:62px;overflow:hidden}figcaption b{display:block;font-size:17px}figcaption span{display:block;font-size:14px;line-height:1.25;color:#333}
+.tela{position:relative;width:480px;height:320px;overflow:hidden;background:#161616;color:#f0f0f0}
+.tela *{box-sizing:border-box}.tela div,.tela svg{position:absolute}
+.tx{line-height:1.15;white-space:pre-line}
+.t{border-radius:10px}.f{color:#a9a9a9}
+.toques .t{outline:2px dashed #fff;outline-offset:-2px}
+label{display:inline-block;margin-top:10px;font-size:18px}
+</style>
+<main><h1>Painel da casa: três estruturas</h1>
+<p>Wireframes em cinza, 480 × 320 px. Mostram o lugar, o tamanho e o comportamento de cada coisa. Cor, letra, ícone e acabamento ficam para o designer visual. Na placa, cada tela tem 73 × 49 mm. Foto e valores são exemplos.</p>
+<label><input type="checkbox" onchange="document.body.classList.toggle('toques',this.checked)"> Mostrar áreas de toque</label>
+<div id="raiz"></div></main>
+<script>
+const G={lampada:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z',forca:'M12 3v8M7 6.5a7.5 7.5 0 1 0 10 0',sino:'M6 17V11a6 6 0 0 1 12 0v6M4 17h16M10.5 20.5h3',casa:'M4 11l8-7 8 7v9H4z',eng:'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2 2M16.7 16.7l2 2M18.7 5.3l-2 2M7.3 16.7l-2 2',nuvem:'M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z',volta:'M15 5l-7 7 7 7',vai:'M9 5l7 7-7 7',cor:'M12 3s7 7 7 11.500a7 7 0 0 1-14 0C5 10 12 3 12 3z',tomada:'M8 3v5M16 3v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v3',alerta:'M12 4l9 16H3zM12 10v4M12 17v.5',mudo:'M4 9h4l5-4v14l-5-4H4zM16 9l5 6M21 9l-5 6',x:'M6 6l12 12M18 6L6 18',cena:'M4 7h16M4 12h16M4 17h16M8 5v4M15 10v4M10 15v4',ok:'M5 12l5 5 9-10',mais:'M12 5v14M5 12h14',lista:'M4 6h16M4 12h16M4 18h16'};
+const px=(x,y,w,h)=>`left:${x}px;top:${y}px;`+(w!=null?`width:${w}px;`:'')+(h!=null?`height:${h}px;`:'');
+const ic=(n,x,y,s=24,c='currentColor')=>`<svg style="${px(x,y,s,s)}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${G[n]}"/></svg>`;
+const r=(x,y,w,h,c,rd=0)=>`<div style="${px(x,y,w,h)}background:${c};border-radius:${rd}px"></div>`;
+// texto: tamanho, opções {w largura, a alinhamento, p peso, c cor}
+const t=(x,y,s,tx,o={})=>`<div class="tx" style="${px(x,y,o.w)}font-size:${s}px;text-align:${o.a||'left'};font-weight:${o.p||500};color:${o.c||'#f0f0f0'};${o.w&&!o.q?'':'white-space:'+(o.q?'pre-line':'pre')}">${tx}</div>`;
+const F='#a9a9a9',ON='#dcdcdc',B1='#333',OF='#262626';
+// alvo de toque. m = 'on' cheio claro, 'nu' sem forma, 'des' indisponível
+const b=(x,y,w,h,o={})=>{const on=o.m=='on',c=on?'#111':o.m=='des'?'#8c8c8c':'#f0f0f0',s=o.s||20;let q='';
+ const n=(o.l||'').split('\n').length,lh=s*1.15;
+ if(o.col){const th=(o.i?28:0)+n*lh+(o.sub?18:0),y0=(h-th)/2;if(o.i)q+=ic(o.i,w/2-12,y0,24,c);q+=t(0,y0+(o.i?28:0),s,o.l||'',{w,a:'center',p:600,c,q:1});if(o.sub)q+=t(0,y0+(o.i?28:0)+n*lh,15,o.sub,{w,a:'center',c:on?'#333':F})}
+ else{const l0=o.i?46:14;if(o.i)q+=ic(o.i,o.l?12:w/2-12,h/2-12,24,c);const th=n*lh+(o.sub?20:0);
+  if(o.l)q+=t(o.a=='center'&&!o.i?0:l0,(h-th)/2,s,o.l,{p:600,c,a:o.a,...(o.a=='center'&&!o.i?{w,q:1}:{})});if(o.sub)q+=t(l0,(h-th)/2+n*lh+1,16,o.sub,{c:on?'#333':F});if(o.v)q+=ic(o.v,w-34,h/2-11,22,F)}
+ return `<div class="t" data-t="${o.l||o.i||o.d||'área'}" style="${px(x,y,w,h)}background:${o.m=='nu'?'none':on?ON:o.m=='des'?'#202020':B1};${o.st||''}">${q}</div>`};
+const ch=(x,y,on,h=56,w=56)=>`<div class="t" data-t="chave" style="${px(x,y,w,h)}">${r(w/2-23,h/2-14,46,28,on?ON:'#4a4a4a',14)}${r(on?w/2-3:w/2-20,h/2-11,22,22,on?'#222':'#999',11)}</div>`;
+const foto=(x,y,w,h)=>`<div data-foto style="${px(x,y,w,h)}background:#8b8b8b;overflow:hidden">${r(0,h*.74,w,h*.26,'#6b6b6b')}${r(w*.04,h*.2,w*.2,h*.58,'#777')}${r(w*.4,h*.2,w*.2,h*.3,'#d0d0d0',w)}${r(w*.31,h*.54,w*.38,h*.6,'#4b4b4b',w*.1)}</div>`;
+const relogio=(x,y,s,o={})=>t(x,y,s,o.h||'18:42',{p:o.p||500,...o});
+const seis=(x,y,cw,chh,n=9)=>Array.from({length:n},(_,k)=>{const X=x+(k%3)*cw,Y=y+(k/3|0)*chh,g=['#555','#777','#999','#666','#aaa','#444','#888','#bbb','#f2f2f2'][k];return `<div class="t" data-t="cor ${k+1}" style="${px(X,Y,cw,chh)}">${r(cw/2-23,chh/2-23,46,46,g,23)}${k==5?ic('ok',cw/2-13,chh/2-13,26):''}</div>`}).join('');
+const abas=(x,y,w,sel)=>['Branco','Cor','Cenas'].map((l,k)=>b(x+k*(w/3),y,w/3,56,{l,s:17,a:'center',m:k==sel?'on':''})).join('');
+const regua=(x,y,w,h,p,o={})=>`<div class="t" data-t="régua" style="${px(x,y,w,h)}background:#333;overflow:hidden">${r(0,0,w*p,h,o.g||'#777')}${r(w*p-4,10,5,h-20,'#fff',3)}</div>`;
+const prev=(x,y,w,rh)=>[['Hoje',19,28,.2,.75],['Dom',20,30,.3,.95],['Seg',18,26,.1,.6]].map((d,k)=>t(x,y+k*rh,20,d[0],{p:600})+t(x+w*.31,y+k*rh,20,d[1]+'°',{c:F})+t(x+w*.31+44,y+k*rh,20,d[2]+'°',{p:600})).join('');
+const veu=()=>r(0,0,480,320,'#000000b8');
+const dialogo=(tt,sub,sim)=>veu()+`<div style="${px(40,62,400,196)}background:#3a3a3a;border-radius:14px"></div>`+t(64,80,26,tt,{p:600})+t(64,116,18,sub,{w:352,q:1,c:'#ccc'})+b(56,176,176,68,{l:'Cancelar',a:'center',st:'background:#555;'})+b(248,176,176,68,{l:sim,a:'center',m:'on'});
+const ajustes=(vol)=>b(12,8,170,56,{l:'Ajustes',i:'volta',m:'nu',s:26})+[['Wi‑Fi e chave','Conectado'],['Aparelhos e cômodos','3 cômodos'],['Campainha','Configurada'],['Este painel','Escritório']].map((a,k)=>b(12,72+k*62,456,56,{l:a[0],v:'vai'})+t(230,72+k*62+18,18,a[1],{w:192,a:'right',c:F})).join('');
+const visitas=(xb)=>foto(0,0,320,240)+t(14,252,24,'Hoje, 16:10',{p:600})+t(14,282,18,'2 de 5 visitas têm foto',{c:F})+b(328,8,144,56,{l:'Voltar',i:'volta',m:'nu'})+[['16:10','hoje','on'],['13:00','sem foto',''],['ontem','com foto','']].map((v,k)=>b(328,72+k*80,144,72,{l:v[0],sub:v[1],m:v[2]})).join('');
+
+/* ---------- A. MOSTRADOR ---------- */
+const X=284,W=184;
+const arco=(p,o={})=>{const cx=146,cy=134,R=106,a=q=>{const g=(135+270*q)*Math.PI/180;return [cx+R*Math.cos(g),cy+R*Math.sin(g)]},P=(q0,q1)=>{const [x0,y0]=a(q0),[x1,y1]=a(q1);return `M${x0} ${y0}A${R} ${R} 0 ${(q1-q0)*270>180?1:0} 1 ${x1} ${y1}`};
+ let s=`<svg data-t2 style="${px(0,0,292,260)}" fill="none" stroke-linecap="round">`;
+ if(!o.sem)s+=`<path d="${P(0,1)}" stroke="#363636" stroke-width="24"/>`;
+ if(p>0&&!o.sem)s+=`<path d="${P(0,p)}" stroke="${o.dim?'#666':ON}" stroke-width="24" ${o.dim?'stroke-dasharray="1 30"':''}/>`;
+ if(p>0&&!o.sem&&!o.dim){const [x,y]=a(p);s+=`<circle cx="${x}" cy="${y}" r="17" fill="#fff"/>`}
+ if(o.sem)s+=`<path d="${P(0,1)}" stroke="${o.on?ON:'#363636'}" stroke-width="8"/>`;
+ if(o.gira)s+=`<path d="${P(.3,.5)}" stroke="#fff" stroke-width="6" stroke-dasharray="1 12"/>`;
+ s+='</svg>';
+ s+=`<div class="t" data-t="ligar/apagar" style="${px(cx-76,cy-76,152,152)}border-radius:76px;background:${o.fundo||'#242424'}"></div>`;
+ s+=t(cx-70,cy-58,18,o.com||'Escritório',{w:140,a:'center',c:F});
+ s+=o.num===undefined||o.num===null?t(cx-74,cy-24,o.fs||28,o.txt||'Apagada',{w:148,a:'center',p:600,q:1}):`<div class="tx" style="${px(cx-76,cy-36,152)}text-align:center;font-size:58px;font-weight:600">${o.num}<span style="font-size:28px">%</span></div>`;
+ s+=t(cx-70,cy+32,18,o.est??'Ligada',{w:140,a:'center'});
+ s+=t(cx-82,214,20,o.nome||'Luz do teto',{w:164,a:'center',p:600});return s};
+const pe=(n,sel,l='Cor e cenas')=>n<2?b(12,252,264,56,{l:'Cor e cenas',i:'cor',m:sel==1?'on':''}):b(12,252,144,56,{l,a:'center',m:sel==1?'on':''})+b(164,252,112,56,{l:'Aparelhos',a:'center',m:sel==2?'on':'',s:19});
+const voltaA=(l='Voltar')=>b(X,12,W,56,{l,i:'volta',m:'nu'});
+const colA=(o={})=>`<div class="t" data-t="relógio" style="${px(X,8,W,80)}">${relogio(0,-2,56,{p:600})}${t(0,56,18,'sáb, 26 dez · 24°',{c:'#ccc'})}</div>`+
+ `<div class="t" data-t="porta" style="${px(X,96,W,84)}${o.nv?'background:'+ON:''}">${foto(0,2,108,81)}${t(115,8,18,o.nv?'Tocou':'Porta',{p:600,c:o.nv?'#111':'#f0f0f0'})}${t(115,34,20,'16:10',{p:600,c:o.nv?'#111':'#f0f0f0'})}${t(115,59,15,o.nv?'não vista':'hoje',{c:o.nv?'#333':F})}</div>`+
+ b(X,188,W,56,{l:'Casa',i:'casa',sub:o.n||'1 ligado'})+b(X,252,W,56,{l:'Apagar tudo',i:'forca'});
+const linA=(y,n,s,on,o={})=>b(X,y,124,56,{l:n,sub:s,m:o.sel?'':'nu',s:18,st:o.sel?'':'padding:0;'}).replace(/left:14px/g,'left:8px')+(o.semch?'':ch(X+128,y,on));
+const A=[
+['Início, 1 aparelho','Tocar no centro acende ou apaga. Arrastar no anel regula. A coluna mostra a hora, a porta e a casa.',arco(.7,{num:70})+pe(1)+colA()],
+['Início, 4 aparelhos e visita não vista','“Aparelhos” surge quando há dois ou mais. A visita fica destacada até alguém abrir.',arco(.7,{num:70})+pe(4)+colA({nv:1,n:'3 ligados'})],
+['Este cômodo, 4 aparelhos','Só a coluna muda. A chave liga direto. Tocar no nome traz o aparelho para o anel.',arco(.7,{num:70})+pe(4,2)+voltaA()+linA(72,'Luz do teto','70%',1,{sel:1})+linA(132,'Fita de LED','Apagada',0)+linA(192,'Ventilador','Ligado',1)+linA(252,'Impressora','Sem sinal',0,{semch:1})],
+['Este cômodo, 12 aparelhos','A coluna rola. A contagem e a barra lateral mostram que há mais. Tomada não tem intensidade: o anel fica fino e sem ponteiro.',arco(0,{sem:1,on:1,txt:'Ligado',fs:34,est:'Tomada',nome:'Ventilador'})+pe(4,2,'Cenas')+voltaA('1–4 de 12')+linA(72,'Ventilador','Ligado',1,{sel:1})+linA(132,'Abajur','15%',1)+linA(192,'Luz da mesa','Apagada',0)+linA(252,'Luz da est…','Apagada',0)+r(474,76,4,70,'#888',2)],
+['Luz: cor','O anel segue no lugar e continua regulando o brilho. Nove cores, em áreas de 61 × 56.',arco(.7,{num:70})+pe(1,1)+voltaA()+abas(X,72,W,1)+seis(X,136,61,57)],
+['Luz: branco, com mais ajustes','Tom do branco em régua deitada. “Mais ajustes” abre os outros controles da lâmpada.',arco(.7,{num:70})+pe(1,1)+voltaA()+abas(X,72,W,0)+t(X,138,18,'Tom: quente',{})+regua(X,164,W,60,.25)+b(X,252,W,56,{l:'Mais ajustes',v:'vai',s:19})],
+['Casa: outros cômodos','A chave acende ou apaga as luzes do cômodo. Tocar no nome abre o cômodo no anel.',arco(.7,{num:70})+pe(1)+voltaA('Casa')+linA(72,'Sala','2 ligados',1)+linA(132,'Cozinha','Apagada',0)+linA(192,'Escritório','Aqui · 1',1)+b(X,252,W,56,{l:'Ajustes',i:'eng'})],
+['Outro cômodo aberto','O nome do cômodo muda no anel e no botão de volta. Parado por 60 s, retorna a este cômodo.',arco(.4,{num:40,com:'Sala',nome:'Luz da sala'})+pe(4,2)+voltaA('Escritório')+linA(72,'Luz da sala','40%',1,{sel:1})+linA(132,'TV','Ligada',1)+linA(192,'Ar da sala','Desligado',0)+b(X,252,W,56,{l:'Apagar a Sala',a:'center'})],
+['Previsão','Abre ao tocar na hora. Sem cidade definida, mostra “Escolher cidade”.',arco(.7,{num:70})+pe(1)+voltaA()+t(X+6,66,50,'24°',{p:600})+t(X+6,124,16,'Parcialmente nublado',{c:'#ccc'})+prev(X+6,156,170,40)+t(X+6,284,16,'mín. e máx.',{c:F})],
+['Campainha, com foto','A foto fica inteira, sem nada por cima. Os botões não mudam de lugar quando ela chega.',foto(0,0,364,273)+t(12,279,30,'Alguém na porta',{p:600})+t(264,287,20,'há 8 s',{w:92,a:'right',c:'#ccc'})+b(372,8,100,148,{l:'Fechar',i:'x',col:1,m:'on',s:20})+b(372,164,100,148,{l:'Silenciar',i:'mudo',col:1,s:20})],
+['Campainha, sem foto','O aviso não espera a foto. O motivo da falta aparece em palavras.',ic('sino',24,24,56)+t(24,92,52,'Alguém\nna porta',{p:700})+t(24,222,24,'há 19 s',{p:600})+t(24,256,20,'A foto não chegou. A campainha\npode estar dormindo.',{c:'#ccc'})+b(372,8,100,148,{l:'Fechar',i:'x',col:1,m:'on',s:20})+b(372,164,100,148,{l:'Silenciar',i:'mudo',col:1,s:20})],
+['Visitas','As cinco últimas. A lista rola; a foto troca ao lado.',visitas()],
+['Repouso','Tocar no botão da luz já a acende. Tocar em outro lugar só acorda a tela.',relogio(0,14,150,{w:480,a:'center',c:'#c4c4c4'})+t(0,186,22,'sábado, 26 de dezembro · 24°',{w:480,a:'center',c:F})+b(12,236,264,72,{l:'Luz do teto',i:'lampada',sub:'Ligada · 70%',st:'background:#242424;'})+b(X,236,W,72,{l:'Alguém tocou',sub:'às 16:10',st:'background:#242424;'})],
+['Ligando, e uma falha em outro cômodo','O anel só enche depois da confirmação. A falha diz o nome e oferece repetir.',arco(0,{txt:'Ligando…',est:'',gira:1})+pe(1)+`<div class="tx"></div>`+t(X,6,56,'18:42',{p:600})+t(X,68,18,'sáb, 26 dez · 24°',{c:'#ccc'})+ic('alerta',X,102,28)+t(X+38,98,20,'Abajur:\nnão deu certo.',{p:600})+t(X+38,150,16,'Sala, 18:42',{c:F})+b(X,188,W,56,{l:'Tentar de novo',a:'center',m:'on'})+b(X,252,W,56,{l:'Fechar aviso',a:'center'})],
+['Apagar tudo: confirmar','A conta aparece antes. Depois: “Apagando 3…” e “Tudo apagado.” ou o nome do que faltou.',arco(.7,{num:70})+pe(1)+colA({n:'3 ligados'})+dialogo('Apagar tudo?','3 ligados: Luz do teto, Luz da sala, TV.','Apagar tudo')],
+['Ajustes','Lista de largura inteira, com rolagem. Leva a tudo que já existe hoje.',ajustes()],
+['Sem internet','O último estado continua, com ressalva. O botão recusa e explica. Hora e visitas seguem valendo.',arco(.7,{dim:1,num:70,est:'Pode ter mudado',fundo:'#1d1d1d'}).replace('font-size:18px;text-align:center;font-weight:500;color:#f0f0f0','font-size:16px;text-align:center;font-weight:500;color:#f0f0f0')+b(12,252,264,56,{l:'Cor e cenas',i:'cor',m:'des'})+t(X,6,56,'18:42',{p:600})+t(X,68,18,'sáb, 26 dez',{c:'#ccc'})+ic('alerta',X,100,28)+t(X+38,96,20,'Sem internet',{p:600})+t(X+38,122,17,'Os botões não\nvão funcionar.',{c:'#ccc'})+b(X,188,W,56,{l:'Ver conexão',v:'vai',s:19})+b(X,252,W,56,{l:'Casa',i:'casa'})],
+['Primeiro uso','Depois do Wi‑Fi e da chave, o painel pergunta onde está e qual luz mostrar.',arco(0,{com:'Este painel',txt:'Escolha\na luz',fs:28,est:'',nome:' '})+t(24,226,20,'Encontrei 4 aparelhos.',{p:600})+t(24,256,18,'Qual luz fica neste cômodo?\nDá para trocar depois.',{c:'#ccc'})+[['Luz do teto'],['Fita de LED'],['Luz da sala']].map((q,k)=>b(X,12+k*76,W,68,{l:q[0],i:'lampada',s:19})).join('')+b(X,240,W,68,{l:'Nenhuma destas',a:'center',s:19})],
+['Luz apagada','Anel vazio e a palavra “Apagada”. Arrastar no anel também acende.',arco(0,{txt:'Apagada',est:''})+pe(1)+colA({n:'Tudo apagado'})],
+['Cenas','Terceira aba. A cena só fica marcada quando todas as luzes confirmam.',arco(.15,{num:15})+pe(1,1)+voltaA()+abas(X,72,W,2)+['Claro','Cinema','Noite'].map((l,k)=>b(X,136+k*59,W,56,{l,m:k==1?'on':''})).join('')],
+['Campainha, buscando a foto','O texto grande aparece na hora. Quando a foto chega, ele desce para a faixa.',ic('sino',24,24,56)+t(24,92,52,'Alguém\nna porta',{p:700})+t(24,222,24,'agora',{p:600})+t(24,256,20,'Buscando a foto…',{c:'#ccc'})+b(372,8,100,148,{l:'Fechar',i:'x',col:1,m:'on',s:20})+b(372,164,100,148,{l:'Silenciar',i:'mudo',col:1,s:20})],
+];
+
+/* ---------- B. MESA DE LUZ ---------- */
+const trilho=(sel,o={})=>[['Casa','casa'],['Cenas','cena'],['Porta','sino'],['Apagar\ntudo','forca']].map((q,k)=>b(396,4+k*79,80,75,{l:q[0],i:q[1],col:1,s:16,m:sel==k?'on':o.des&&k!=2&&k!=0?'des':'nu'})).join('')+(o.nv?r(446,172,14,14,'#fff',7):'');
+const topoB=(o={})=>`<div class="t" data-t="relógio" style="${px(12,4,o.pag?250:370,82)}">${relogio(0,-4,72,{p:600})}${o.pag?'':t(214,14,30,'24°',{p:600})+t(214,50,18,o.nv?'Visita às 16:10':'sáb, 26 dez',{c:o.nv?'#fff':'#ccc',p:o.nv?600:500})}</div>`;
+const col=(x,w,p,n,s,o={})=>{const y=o.y||96,h=o.h||212,cab=o.cab??1;return `<div class="t" data-t="nível ${n}" style="${px(x,y,w,h)}background:#2c2c2c;overflow:hidden">${r(0,h*(1-p),w,h*p,o.dim?'#3c3c3c':'#6a6a6a')}${p>.4&&!o.liso?r(w/2-26,h*(1-p)+8,52,5,'#eee',3):''}</div>`+(o.big?t(x+18,y+h-120,72,s,{p:600})+t(x+20,y+h-38,22,n,{p:600}):t(x+2,y+h-(o.fs?78:70)+(s.length>5&&w<100?6:0),o.fs||(s.length>5&&w<100?17:24),s,{w:w-4,a:'center',p:600})+t(x+2,y+h-(w<100?41:34),16,n,{w:w-4,a:'center',q:1}))};
+const mais=(x,y,w,l)=>`<div class="t" data-over data-t="mais ${l||''}" style="${px(x,y,w,56)}background:#00000055">${l?t(0,16,20,l,{w,a:'center',p:600}):[0,1,2].map(k=>r(w/2-16+k*13,25,6,6,'#fff',3)).join('')}</div>`;
+const B4=(L,o={})=>L.map((q,k)=>col(12+k*95,91,q[1],q[0],q[2],{liso:q[3],l2:0})+(q[3]?'':mais(12+k*95,96,91))).join('');
+const dorB=`${b(396,4,80,154,{l:'Fechar',i:'x',col:1,m:'on',s:18})}${b(396,162,80,154,{l:'Silenciar',i:'mudo',col:1,s:16})}`;
+const cabB=(l,o={})=>b(12,8,o.w||372,56,{l,i:'volta',m:'nu',s:24});
+const faixaB=(y,n,s,on,h=74)=>b(12,y,284,h,{l:n,sub:s,s:26,m:on?'':'',st:`background:${on?'#6a6a6a':'#2c2c2c'};`})+ch(300,y,on,h,88);
+const B=[
+['Início, 1 aparelho','O campo grande é a luz. Tocar acende ou apaga. Arrastar para cima ou para baixo regula.',topoB()+col(12,376,.7,'Luz do teto · Ligada','70%',{big:1})+mais(300,96,88,'Cor')+trilho()],
+['Início, 4 aparelhos e visita não vista','O campo se divide: uma coluna por aparelho, como mesa de som. Tomada só enche ou esvazia.',topoB({nv:1})+B4([['Luz do teto',.7,'70%'],['Fita de LED',0,'Apagada'],['Ventilador',1,'Ligado',1],['Abajur',.15,'15%']])+trilho(-1,{nv:1})],
+['Este cômodo: é o próprio Início','Não existe tela separada. Aparelho sem sinal fica vazio e não aceita toque.',topoB()+B4([['Luz do teto',.7,'70%'],['Fita de LED',.4,'40%'],['Ventilador',0,'Desligado',1]])+`<div style="${px(297,96,91,212)}background:#1e1e1e;border-radius:10px">${ic('alerta',33,60,26)}${t(0,146,17,'Sem sinal',{w:91,a:'center',p:600})}${t(0,171,16,'Impressora',{w:91,a:'center',c:F})}</div>`+trilho()],
+['Este cômodo, 12 aparelhos','Quatro por página. Setas visíveis no alto; deslizar para o lado também troca.',topoB({pag:1})+b(268,12,56,56,{i:'volta',d:'página anterior',m:'nu'})+b(332,12,56,56,{i:'vai',d:'próxima página'})+t(268,70,16,'1 de 3',{w:120,a:'center',c:F})+B4([['Luz do teto',.7,'70%'],['Fita de LED',0,'Apagada'],['Luz da mesa',.5,'50%'],['Abajur',.15,'15%']])+trilho()],
+['Luz: cor','O campo encolhe para a esquerda e ainda regula. A cor entra ao lado.',cabB('Luz do teto')+col(12,132,.7,'Ligada','70%',{y:72,h:236,fs:36})+abas(156,72,232,1)+seis(156,136,77,57)+trilho()],
+['Luz: branco, com mais ajustes','Mesma tela, primeira aba.',cabB('Luz do teto')+col(12,132,.7,'Ligada','70%',{y:72,h:236,fs:36})+abas(156,72,232,0)+t(156,138,18,'Tom: quente')+regua(156,164,232,60,.25)+b(156,252,232,56,{l:'Mais ajustes',v:'vai'})+trilho()],
+['Casa: outros cômodos','Faixas largas. Tocar no nome entra; a chave acende ou apaga as luzes de lá.',cabB('Casa',{w:200})+b(256,8,132,56,{l:'Ajustes',a:'center'})+faixaB(72,'Escritório','Aqui · 1 ligado',1)+faixaB(153,'Sala','2 ligados',1)+faixaB(234,'Cozinha','Apagada',0)+trilho(0)],
+['Outro cômodo aberto','O nome no alto muda, e a volta diz para onde vai. Parado por 60 s, retorna.',cabB('Sala',{w:170})+t(190,24,18,'você está no Escritório',{w:198,a:'right',c:F})+[['Luz da sala',.4,'40%'],['TV',1,'Ligada',1],['Ar da sala',0,'Desligado',1]].map((q,k)=>col(12+k*127,122,q[1],q[0],q[2],{liso:q[3],y:72,h:236})+(q[3]?'':mais(12+k*127,72,122))).join('')+trilho(0)],
+['Previsão','Abre ao tocar na hora. O trilho continua no lugar.',cabB('Previsão')+t(16,76,96,'24°',{p:600})+t(18,190,20,'Parcialmente\nnublado',{c:'#ccc'})+prev(212,92,176,56)+t(212,262,16,'mín. e máx.',{c:F})+trilho()],
+['Campainha, com foto','A maior foto das três propostas: 388 × 291, inteira e sem nada por cima.',foto(0,0,388,291)+t(10,293,21,'Alguém na porta',{p:600})+t(270,295,18,'há 8 s',{w:110,a:'right',c:'#ccc'})+dorB],
+['Campainha, sem foto','Mesmos botões, no mesmo lugar.',ic('sino',20,22,60)+t(20,96,56,'Alguém\nna porta',{p:700})+t(20,234,24,'há 19 s',{p:600})+t(20,268,18,'A foto não chegou. A campainha\npode estar dormindo.',{c:'#ccc'})+dorB],
+['Visitas','As cinco últimas, com a foto escolhida ao lado.',visitas()],
+['Repouso','O trilho some. A barra da luz acende no primeiro toque; o resto só acorda.',relogio(0,10,150,{w:480,a:'center',c:'#c4c4c4'})+t(0,180,22,'sábado, 26 de dezembro · 24°',{w:480,a:'center',c:F})+b(12,228,456,80,{l:'Luz do teto',i:'lampada',sub:'Ligada · 70%',st:'background:linear-gradient(90deg,#3a3a3a 70%,#222 70%);'})],
+['Ligando, e uma falha','O campo só enche depois da confirmação. A falha toma o lugar da hora por alguns segundos.',ic('alerta',14,20,34)+t(58,14,22,'Abajur: não deu certo.',{p:600})+t(58,44,18,'Sala, 18:42',{c:F})+b(300,12,88,64,{l:'Repetir',a:'center',m:'on',s:19})+col(12,376,0,'Luz do teto','Ligando…',{big:1}).replace(/font-size:72px/,'font-size:52px')+r(30,170,180,6,'#777',3)+r(30,170,64,6,'#fff',3)+mais(300,96,88,'Cor')+trilho()],
+['Apagar tudo: confirmar','Dois toques a partir do Início.',topoB()+col(12,376,.7,'Luz do teto · Ligada','70%',{big:1})+trilho()+dialogo('Apagar tudo?','3 ligados: Luz do teto, Luz da sala, TV.','Apagar tudo')],
+['Ajustes','Lista de largura inteira, sem o trilho.',ajustes()],
+['Sem internet','Nível sem destaque e com ressalva. Tocar explica por que não funcionou.',b(12,8,376,76,{l:'Sem internet',i:'alerta',sub:'Os botões não vão funcionar.',v:'vai'})+col(12,376,.7,'Luz do teto · pode ter mudado','70%',{big:1,dim:1,liso:1})+trilho(-1,{des:1})],
+['Primeiro uso','Pergunta qual luz ocupa o campo grande.',t(16,14,28,'Qual luz fica aqui?',{p:600})+t(16,52,18,'Encontrei 4 aparelhos. Dá para trocar depois.',{c:'#ccc'})+['Luz do teto','Fita de LED','Luz da sala'].map((l,k)=>b(12+k*155,88,146,148,{l,i:'lampada',col:1})).join('')+b(12,248,456,60,{l:'Nenhuma destas',a:'center'})],
+['Luz apagada','Campo vazio com a palavra “Apagada”. Arrastar também acende.',topoB()+col(12,376,0,'Luz do teto','Apagada',{big:1}).replace('font-size:72px','font-size:60px')+mais(300,96,88,'Cor')+trilho()],
+['Cenas','Valem para as lâmpadas deste cômodo. Marcada só depois de todas confirmarem.',cabB('Cenas do Escritório')+['Claro','Cinema','Noite'].map((l,k)=>b(12,72+k*81,376,74,{l,s:26,m:k==1?'on':''})).join('')+trilho(1)],
+['Campainha, buscando a foto','O texto grande aparece na hora. Os botões já estão no lugar final.',ic('sino',20,22,60)+t(20,96,56,'Alguém\nna porta',{p:700})+t(20,234,24,'agora',{p:600})+t(20,268,20,'Buscando a foto…',{c:'#ccc'})+dorB],
+];
+
+/* ---------- C. PALCO ---------- */
+const teclas=(o={})=>b(12,232,148,76,{l:'Luz do teto',i:'lampada',sub:o.luz||'Ligada · 70%',m:o.m??'on',s:17})+[['Ajustar','cena'],['Porta','sino'],['Casa','casa'],['Apagar\ntudo']].map((q,k)=>b(168+77*k,232,69,76,{l:q[0],i:q[1],col:1,s:16,m:o.sel===k?'on':o.des&&(k==0||k==3)?'des':''})).join('');
+const palcoHora=(c='#f0f0f0',ex='')=>`<div class="t" data-t="hora" style="${px(12,4,456,212)}">${relogio(0,-2,136,{p:600,c})}${t(4,160,22,ex||'sábado, 26 de dezembro',{c:'#ccc'})}${t(376,24,40,'24°',{w:76,a:'right',p:600,c})}${ic('nuvem',412,78,36,c)}</div>`;
+const cabC=(l,o={})=>b(12,4,o.w||230,56,{l,i:'volta',m:'nu',s:24});
+const pecaC=(k,n,s,on,o={})=>{const x=12+k*115;return `<div class="t" data-t="${n}" style="${px(x,68,111,o.aj?92:152)}background:${on?ON:B1}">${t(6,o.aj?12:44,18,n,{w:99,a:'center',p:600,c:on?'#111':'#f0f0f0',q:1})}${t(6,o.aj?58:92,18,s,{w:99,a:'center',c:on?'#333':'#ccc'})}</div>`+(o.aj?b(x,164,111,56,{l:'Ajustar',a:'center',s:18}):'')};
+const luzC=(p,num,o={})=>t(16,6,26,'Luz do teto',{p:600})+t(16,38,18,o.est||'Ligada',{c:'#ccc'})+t(300,2,56,num,{w:168,a:'right',p:600})+regua(12,70,456,84,p,{g:'#8a8a8a'});
+const dorC=b(12,240,224,72,{l:'Silenciar',i:'mudo'})+b(244,240,224,72,{l:'Fechar',i:'x',m:'on'});
+const C=[
+['Início, 1 aparelho','Em cima, o palco: mostra o que importa agora. Embaixo, teclas que nunca mudam de lugar.',palcoHora()+teclas()],
+['Início, com visita não vista','O assunto mais importante toma o palco. Ver a visita devolve a hora.',`<div class="t" data-t="visita" style="${px(12,4,456,220)}">${foto(0,0,288,216)}${t(304,10,28,'Alguém\ntocou',{p:600})}${t(304,84,40,'16:10',{p:600})}${t(304,136,18,'Toque para ver',{c:'#ccc'})}${t(304,186,22,'18:42 · 24°',{c:'#ccc'})}</div>`+teclas()],
+['Ajustar a luz','Surge ao acender ou ao tocar em “Ajustar”. Após 10 s sem toque, volta para a hora.',luzC(.7,'70%')+b(12,164,147,56,{l:'Cor',a:'center'})+b(166,164,147,56,{l:'Cenas',a:'center'})+b(321,164,147,56,{l:'Aparelhos',a:'center'})+teclas({sel:0})],
+['Este cômodo, 4 aparelhos','Tocar liga ou desliga. “Ajustar” abre a régua do aparelho.',cabC('Escritório')+pecaC(0,'Luz do teto','70%',1,{aj:1})+pecaC(1,'Fita de LED','Apagada',0,{aj:1})+pecaC(2,'Ventilador','Ligado',1)+pecaC(3,'Impressora','Sem sinal',0)+teclas()],
+['Este cômodo, 12 aparelhos','Quatro por página, com setas visíveis.',cabC('Escritório',{w:200})+t(236,22,18,'1 de 3',{c:F})+b(344,4,56,56,{i:'volta',d:'página anterior',m:'nu'})+b(412,4,56,56,{i:'vai',d:'próxima página'})+pecaC(0,'Luz do teto','70%',1,{aj:1})+pecaC(1,'Fita de LED','Apagada',0,{aj:1})+pecaC(2,'Luz da mesa','50%',1,{aj:1})+pecaC(3,'Abajur','15%',1,{aj:1})+teclas()],
+['Luz: cor','Nove cores à vista. “Tom do branco” leva também aos outros ajustes da lâmpada.',cabC('Cor')+b(292,4,176,56,{l:'Tom do branco',a:'center'})+[0,1,2,3,4,5,6,7,8,9].slice(0,9).map(k=>{const cw=k<5?91.2:114,x=k<5?12+k*cw:12+(k-5)*cw,y=k<5?68:146;return `<div class="t" data-t="cor ${k+1}" style="${px(x,y,cw,74)}">${r(cw/2-28,9,56,56,['#555','#777','#999','#666','#aaa','#444','#888','#bbb','#f2f2f2'][k],28)}${k==5?ic('ok',cw/2-14,23,28):''}</div>`}).join('')+teclas()],
+['Casa: outros cômodos','Tocar no cômodo entra. As luzes de lá ficam a mais um toque.',cabC('Casa')+b(336,4,132,56,{l:'Ajustes',a:'center'})+[['Escritório','Aqui\n1 ligado',1],['Sala','2 ligados',1],['Cozinha','Apagada',0]].map((q,k)=>`<div class="t" data-t="${q[0]}" style="${px(12+k*154,68,148,152)}background:${q[2]?ON:B1}">${t(6,36,24,q[0],{w:136,a:'center',p:600,c:q[2]?'#111':'#f0f0f0'})}${t(6,76,18,q[1],{w:136,a:'center',q:1,c:q[2]?'#333':'#ccc'})}</div>`).join('')+teclas({sel:2})],
+['Outro cômodo aberto','A tecla da luz continua sendo a deste cômodo. O nome no alto evita engano.',cabC('Sala')+t(250,22,18,'você está no Escritório',{w:218,a:'right',c:F})+pecaC(0,'Luz da sala','40%',1,{aj:1})+pecaC(1,'TV','Ligada',1)+pecaC(2,'Ar da sala','Desligado',0)+teclas({sel:2})],
+['Previsão','Abre ao tocar na hora.',cabC('Previsão')+t(16,74,104,'24°',{p:600})+t(20,194,18,'Parcialmente nublado',{c:'#ccc'})+prev(270,78,196,48)+teclas()],
+['Campainha, com foto','Foto inteira de 304 × 228, com o texto ao lado. É a menor foto das três.',foto(0,0,304,228)+t(318,14,30,'Alguém\nna porta',{p:600})+t(318,94,24,'há 8 s',{c:'#ccc'})+dorC],
+['Campainha, sem foto','Letras maiores ocupam o lugar da foto.',ic('sino',20,24,72)+t(116,18,60,'Alguém\nna porta',{p:700})+t(20,172,20,'há 19 s · A foto não chegou.\nA campainha pode estar dormindo.',{c:'#ccc'})+dorC],
+['Visitas','As cinco últimas, com a foto escolhida ao lado.',visitas()],
+['Repouso','É o próprio Início, escurecido. Tecla vale no primeiro toque; o palco só acorda.',palcoHora('#a0a0a0')+teclas({m:''})+r(0,0,480,320,'#00000055')],
+['Ligando, e uma falha','A tecla avisa que espera. A falha sobe ao palco com nome e nova tentativa.',ic('alerta',16,20,44)+t(76,14,32,'Abajur:\nnão deu certo.',{p:600})+t(76,96,20,'Sala, 18:42',{c:F})+b(12,144,224,72,{l:'Tentar de novo',a:'center',m:'on'})+b(244,144,224,72,{l:'Fechar aviso',a:'center'})+teclas({luz:'Ligando…',m:''})],
+['Apagar tudo: confirmar','Dois toques a partir do Início ou do repouso.',palcoHora()+teclas()+dialogo('Apagar tudo?','3 ligados: Luz do teto, Luz da sala, TV.','Apagar tudo')],
+['Ajustes','Lista de largura inteira, sem as teclas.',ajustes()],
+['Sem internet','O palco explica. A tecla mostra o último estado, com ressalva.',ic('alerta',16,18,44)+t(76,14,34,'Sem internet',{p:600})+t(76,58,20,'Os botões não vão funcionar.',{c:'#ccc'})+t(16,122,64,'18:42',{p:600})+b(244,144,224,72,{l:'Ver conexão',v:'vai'})+teclas({luz:'Ligada?',m:'des',des:1})],
+['Primeiro uso','Pergunta qual luz vira a tecla principal.',t(16,14,28,'Qual luz fica nesta tecla?',{p:600})+t(16,52,18,'Encontrei 4 aparelhos. Dá para trocar depois.',{c:'#ccc'})+['Luz do teto','Fita de LED','Luz da sala'].map((l,k)=>b(12+k*155,88,146,128,{l,i:'lampada',col:1})).join('')+b(12,232,456,76,{l:'Nenhuma destas',a:'center'})],
+['Luz apagada','A tecla perde o destaque e diz “Apagada”. A hora não muda.',palcoHora()+teclas({luz:'Apagada',m:''})],
+['Cenas','Marcada só depois de todas as luzes confirmarem.',cabC('Cenas')+['Claro','Cinema','Noite'].map((l,k)=>b(12+k*154,72,148,148,{l,s:24,a:'center',m:k==1?'on':''})).join('')+teclas({luz:'Ligada · 15%'})],
+['Tom do branco e mais ajustes','Régua larga. Encostar não muda nada; é preciso arrastar.',cabC('Tom do branco',{w:280})+t(330,20,20,'Quente',{w:138,a:'right',p:600})+regua(12,70,456,84,.25)+b(12,164,456,56,{l:'Mais ajustes',v:'vai'})+teclas()],
+];
+const S=[['a','A. Mostrador','Um anel grande, sempre no mesmo lugar, controla a luz deste cômodo. Só a coluna estreita ao lado muda.',A],['b','B. Mesa de luz','A luz ocupa a tela: o nível enche o campo. Com mais aparelhos, o campo se divide em colunas.',B],['c','C. Palco','Um palco mostra o que importa agora, sobre uma fileira de teclas fixas.',C]];
+raiz.innerHTML=S.map(([id,n,d,L])=>`<section id="${id}"><h2>${n}</h2><p>${d}</p><div class="folha">${L.map((q,k)=>`<figure><figcaption><b>${id.toUpperCase()}${k+1}. ${q[0]}</b><span>${q[1]}</span></figcaption><div class="tela" id="${id}${k+1}">${q[2]}</div></figure>`).join('')}</div></section>`).join('');
+</script></html>
